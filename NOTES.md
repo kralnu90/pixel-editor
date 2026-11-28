@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-28 · v0.2.0 · Phase 2 complete_
+_Last updated: 2026-11-28 · v0.3.0 · Phase 3 complete_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -18,6 +18,12 @@ _Last updated: 2026-11-28 · v0.2.0 · Phase 2 complete_
 - `src/ui/timeline.ts` – layer button, play/stop, onion skin popover, frame
   thumbnails (tap current frame for duplicate/duration/delete/move), add frame.
   `src/ui/layersPanel.ts` – layer list + actions.
+- `src/core/aseprite.ts` – .aseprite writer (RGBA, cropped zlib cels, sRGB
+  profile, old+new palette chunks, layers bottom-first) and reader (RGBA,
+  grayscale, indexed; linked cels; groups flattened; tilemaps/reference layers
+  skipped with warnings). `src/core/png.ts`, `gif.ts` (own LZW + median cut),
+  `exports.ts` (file names, PNG/GIF/sheet+JSON in Aseprite's array format).
+- `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).
 - `src/app/` – settings (localStorage), project storage (IndexedDB),
@@ -33,12 +39,15 @@ _Last updated: 2026-11-28 · v0.2.0 · Phase 2 complete_
 - `npm run check-secrets` – scan tracked files for secrets
 
 ## Known limits / next steps
-- Projects are stored as structured-clone objects in IndexedDB. Phase 3
-  switches the saved format to `.aseprite` bytes (the model already has
-  layers, frames, durations and palette).
+- Autosave stores the sprite as a structured-clone object in IndexedDB (fast
+  and safe when the app is backgrounded). The `.aseprite` file is generated
+  when a sprite leaves the device. Benchmarks: a 64 px, 3-layer, 8-frame
+  sprite encodes in ~30 ms; a 256 px, 3-layer, 32-frame noise worst case in
+  ~0.4 s (zlib level 1). Phase 4 should encode for Drive in a Web Worker.
 - The update check reads `version.json` from `main`; it 404s quietly until the
   work is merged to `main`.
 - APKs are debug-signed until the signing-key secrets are added (Kris is
   away from the laptop): each new APK needs an uninstall first, which wipes
   local sprites.
-- Next: Phase 3 (.aseprite read/write, PNG/GIF, sprite sheet + JSON).
+- Next: Phase 4 (Google Drive sync, option C: drive.file + rclone with the
+  project's own OAuth client; test that first).

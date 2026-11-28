@@ -8,10 +8,10 @@ import { icon, IconName } from './icons';
 import { openPalettePanel, pickColor } from './palettePanel';
 import { ProjectMeta, saveProject } from '../app/storage';
 import { settings, saveSettings } from '../app/settings';
-import { shareFile } from '../app/platform';
 import { blip } from '../app/sound';
 import { openSettingsPanel, openHowTo } from './menus';
 import { createTimeline } from './timeline';
+import { openExportPanel } from './exportPanel';
 
 interface Group { id: string; label: string; tools: ToolId[]; }
 
@@ -32,28 +32,6 @@ const TOOL_INFO: Record<ToolId, { name: string; icon: IconName }> = {
   picker: { name: 'Eyedropper', icon: 'picker' },
   select: { name: 'Select', icon: 'select' },
 };
-
-export function slugify(name: string): string {
-  return name.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'sprite';
-}
-
-export async function spriteToPng(sp: Sprite, frameId: number, scale = 1): Promise<Uint8Array> {
-  const buf = compositeFrame(sp, frameId, new Uint32Array(sp.width * sp.height));
-  const src = document.createElement('canvas');
-  src.width = sp.width; src.height = sp.height;
-  const img = new ImageData(new Uint8ClampedArray(buf.buffer as ArrayBuffer), sp.width, sp.height);
-  src.getContext('2d')!.putImageData(img, 0, 0);
-  let out = src;
-  if (scale !== 1) {
-    out = document.createElement('canvas');
-    out.width = sp.width * scale; out.height = sp.height * scale;
-    const c = out.getContext('2d')!;
-    c.imageSmoothingEnabled = false;
-    c.drawImage(src, 0, 0, out.width, out.height);
-  }
-  const blob = await new Promise<Blob>((res, rej) => out.toBlob((b) => (b ? res(b) : rej(new Error('PNG failed'))), 'image/png'));
-  return new Uint8Array(await blob.arrayBuffer());
-}
 
 export function makeThumb(sp: Sprite, frameId: number, size = 96): string {
   const buf = compositeFrame(sp, frameId, new Uint32Array(sp.width * sp.height));
@@ -288,23 +266,6 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     ed.record(simpleCommand('Rename', () => apply(before), () => apply(n)));
   };
 
-  const exportPng = () => {
-    openPanel('Export PNG', (body, p) => {
-      const sp = ed.sprite;
-      body.append(h('p', { class: 'hint' }, `Saves the current frame as ${slugify(sp.name)}.png. Pick a size:`),
-        h('div', { class: 'tile-row' }, ...[1, 2, 4, 8].map((s) => h('button', {
-          class: 'tile', html: `${icon('image')}<span>${s}× · ${sp.width * s}×${sp.height * s}</span>`,
-          onclick: async () => {
-            try {
-              const png = await spriteToPng(sp, ed.frameId, s);
-              p.close();
-              await shareFile(`${slugify(sp.name)}${s > 1 ? `@${s}x` : ''}.png`, png, 'image/png', 'Export PNG');
-            } catch { toast('Export cancelled'); }
-          },
-        }))));
-    });
-  };
-
   const openSpriteMenu = () => {
     openPanel('Sprite', (body, p) => {
       body.append(h('div', { class: 'tile-grid' },
@@ -312,7 +273,7 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
         tileBtn('grid', view.showGrid ? 'Hide pixel grid' : 'Show pixel grid', () => {
           view.showGrid = !view.showGrid; saveSettings({ showGrid: view.showGrid }); view.invalidate(); p.close();
         }),
-        tileBtn('image', 'Export PNG', () => { p.close(); exportPng(); }),
+        tileBtn('share', 'Export', () => { p.close(); openExportPanel(ed); }),
         tileBtn('pencil', 'Rename', () => { p.close(); rename(); }),
         tileBtn('help', 'How to use', () => openHowTo()),
         tileBtn('gear', 'Settings', () => openSettingsPanel(() => applySettings())),

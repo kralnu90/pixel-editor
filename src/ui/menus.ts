@@ -56,6 +56,8 @@ export function openHowTo() {
       row('onion', 'Onion skin', 'Shows nearby frames faintly while you draw. Red = before, blue = after.'),
       row('play', 'Play', 'Plays the animation using each frame\'s duration. Tap the canvas or Stop to end.'),
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
+      row('share', 'Export', 'Sprite menu (⋮) → Export: .aseprite for Aseprite, PNG, GIF, or a sprite sheet + JSON for your games.'),
+      row('import', 'Open Aseprite files', 'New sprite → Open an .aseprite file.'),
       row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),
     );
   });
@@ -82,7 +84,8 @@ export function openCredits() {
         h('li', {}, 'Game Boy – four classic green tones in the style of the original handheld.')),
       h('h3', {}, 'Open-source software'),
       h('ul', { class: 'changes' },
-        h('li', {}, 'Capacitor (MIT licence) – Ionic.')),
+        h('li', {}, 'Capacitor (MIT licence) – Ionic.'),
+        h('li', {}, 'fflate (MIT licence) – compression for .aseprite and PNG files.')),
       h('p', { class: 'hint' }, 'All icons, artwork and code in this app are original. Aseprite is a separate product by Igara Studio; this app only reads and writes its public file format.'),
     );
   });

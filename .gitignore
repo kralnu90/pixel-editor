@@ -35,3 +35,4 @@ android/*.iml
 android/app/release/
 *.apk
 *.aab
+test-output/

@@ -10,7 +10,8 @@ import { customPalettes } from './palettePanel';
 import { openSettingsPanel, openMorePanel } from './menus';
 import { makeThumb } from './editorScreen';
 import { VERSION, RELEASES_URL } from '../app/version';
-import { openExternal } from '../app/platform';
+import { openExternal, pickFile } from '../app/platform';
+import { readAseprite, AseError } from '../core/aseprite';
 import { blip } from '../app/sound';
 
 interface Template { id: string; name: string; w: number; h: number; grid: TileGrid | null; note: string; }
@@ -95,6 +96,33 @@ function openProjectMenu(p: ProjectMeta, refresh: () => void) {
   });
 }
 
+async function importAsepriteFile(onCreated: (id: string) => void): Promise<boolean> {
+  const f = await pickFile('');
+  if (!f) return false;
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const name = f.name.replace(/\.(aseprite|ase)$/i, '') || 'Imported';
+    const { sprite, warnings } = readAseprite(bytes, name);
+    const now = Date.now();
+    const meta: ProjectMeta = { id: newId(), name, width: sprite.width, height: sprite.height, frames: sprite.frames.length, createdAt: now, updatedAt: now, thumb: makeThumb(sprite, sprite.frames[0].id) };
+    await saveProject(meta, sprite);
+    blip('ok');
+    onCreated(meta.id);
+    if (warnings.length) {
+      setTimeout(() => openPanel('Imported with changes', (body, p) => {
+        body.append(h('p', {}, `"${name}" opened, but a few things were simplified:`),
+          h('ul', { class: 'changes' }, ...warnings.map((w) => h('li', {}, w))),
+          h('div', { class: 'row-btns' }, h('button', { class: 'btn btn-primary', onclick: () => p.close() }, 'OK')));
+      }), 300);
+    } else toast(`Opened ${f.name}`);
+    return true;
+  } catch (e) {
+    blip('error');
+    toast(e instanceof AseError ? e.message : 'Could not read that file. Is it an .aseprite file?', 3500);
+    return false;
+  }
+}
+
 function openNewSprite(onCreated: (id: string) => void) {
   openPanel('New sprite', (body, panel) => {
     let tpl: Template | null = TEMPLATES[0];
@@ -140,6 +168,10 @@ function openNewSprite(onCreated: (id: string) => void) {
     };
 
     body.append(
+      h('button', { class: 'export-row', onclick: async () => {
+        blip('tap');
+        if (await importAsepriteFile((id) => { panel.close(); onCreated(id); })) panel.close();
+      } }, h('span', { html: icon('import') }), h('span', { class: 'export-meta' }, h('b', {}, 'Open an .aseprite file'), h('small', {}, '.aseprite or .ase, up to 256×256'))),
       h('label', { class: 'field' }, h('span', {}, 'Name'), nameIn),
       h('h3', {}, 'Size'), tplRow, custom,
       h('h3', {}, 'Palette'), palRow,

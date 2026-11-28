@@ -10,6 +10,8 @@ export interface Settings {
   seenHelp: boolean;
   onion: { enabled: boolean; prev: number; next: number; opacity: number; tint: boolean };
   timelineOpen: boolean;
+  exportScale: number;
+  sheetLayout: 'row' | 'grid';
 }
 
 const KEY = 'kpl.settings.v1';
@@ -24,6 +26,8 @@ const DEFAULTS: Settings = {
   seenHelp: false,
   onion: { enabled: false, prev: 1, next: 1, opacity: 0.35, tint: true },
   timelineOpen: true,
+  exportScale: 1,
+  sheetLayout: 'row',
 };
 
 let cache: Settings | null = null;

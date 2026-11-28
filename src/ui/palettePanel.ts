@@ -145,7 +145,7 @@ export function openPalettePanel(ed: Editor) {
             toast('Palette saved'); render();
           } }),
           h('button', { class: 'tile', html: `${icon('import')}<span>Import .gpl</span>`, onclick: async () => {
-            const f = await pickFile('.gpl,text/plain');
+            const f = await pickFile('');
             if (!f) return;
             try {
               const p = parseGpl(await f.text(), f.name.replace(/\.gpl$/i, ''));

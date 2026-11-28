@@ -1,5 +1,17 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.3.0',
+    date: '2026-11-28',
+    items: [
+      'Export real .aseprite files (layers, frames, durations, palette) that open in Aseprite.',
+      'Open .aseprite and .ase files from Aseprite (New sprite → Open an .aseprite file).',
+      'Export animated GIFs and game-ready sprite sheets with a JSON file.',
+      'Export panel with sizes 1×–8× and one-row or grid sheet layouts.',
+      'Tidy file names: name.aseprite, name.png, name.gif, name-sheet.png + name-sheet.json.',
+      'Palette import now lets you pick .gpl files on Android.',
+    ],
+  },
+  {
     version: '0.2.0',
     date: '2026-11-28',
     items: [

@@ -1,7 +1,7 @@
 {
   "name": "kralnu-pixel-labs",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -18,10 +18,12 @@
     "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.3",
     "@capacitor/filesystem": "^8.1.6",
-    "@capacitor/share": "^8.0.3"
+    "@capacitor/share": "^8.0.3",
+    "fflate": "^0.8.3"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",
+    "@types/node": "^22.20.7",
     "typescript": "^7.0.2",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
