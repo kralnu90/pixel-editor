@@ -129,6 +129,8 @@ export interface SnapshotMeta {
 /** A snapshot stores the sprite as real .aseprite bytes (ready for Drive later). */
 export interface SnapshotRecord extends SnapshotMeta {
   ase: Uint8Array;
+  /** Set once uploaded to the Drive "snapshots" folder. */
+  driveFileId?: string;
   paletteName: string;
   grid: { w: number; h: number } | null;
 }
@@ -137,6 +139,7 @@ export async function listSnapshots(projectId: string): Promise<SnapshotMeta[]> 
   const all = await tx<SnapshotRecord[]>('readonly', (s) => s.index('projectId').getAll(projectId), SNAPS);
   return all.map(({ ase: _a, paletteName: _p, grid: _g, ...m }) => m).sort((a, b) => b.createdAt - a.createdAt);
 }
+export const listAllSnapshots = () => tx<SnapshotRecord[]>('readonly', (s) => s.getAll(), SNAPS);
 export const loadSnapshot = (id: string) => tx<SnapshotRecord | undefined>('readonly', (s) => s.get(id), SNAPS);
 export const saveSnapshot = (r: SnapshotRecord) => tx('readwrite', (s) => s.put(r), SNAPS).then(() => {});
 export const deleteSnapshot = (id: string) => tx('readwrite', (s) => s.delete(id), SNAPS).then(() => {});

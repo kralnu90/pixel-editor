@@ -323,3 +323,5 @@ h1, h2, h3 { margin: 0; }
 .ok-text { color: var(--teal); font-weight: 600; }
 .link-btn { display: block; margin: 10px auto 0; border: 0; background: none; color: var(--teal); font-weight: 600; text-decoration: underline; min-height: 40px; }
 .update-banner.warn { border-color: var(--pink); }
+.sync-line { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -6px 0 12px; padding: 6px 6px 6px 12px; border-radius: 12px; background: var(--panel); font-size: 13px; color: var(--muted); cursor: pointer; }
+.sync-line span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

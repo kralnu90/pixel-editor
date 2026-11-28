@@ -9,6 +9,7 @@ import { VERSION, RELEASES_URL } from '../app/version';
 import { CHANGELOG } from '../app/changelog';
 import { blip } from '../app/sound';
 import { openGithubSetup, tokenStatusText } from './githubSetup';
+import { openDrivePanel, driveStatusText } from './drivePanel';
 
 export function openSettingsPanel(onChange: () => void = () => {}) {
   openPanel('Settings', (body) => {
@@ -26,7 +27,9 @@ export function openSettingsPanel(onChange: () => void = () => {}) {
       toggleRow('Pixel-perfect pencil', s.pixelPerfect, (v) => { saveSettings({ pixelPerfect: v }); onChange(); }, 'Default for new strokes'),
       toggleRow('Left-handed layout', s.leftHanded, (v) => { saveSettings({ leftHanded: v }); onChange(); }, 'Tools on the right in landscape'),
       h('p', { class: 'hint' }, 'Stylus mode, cursor mode and tile mode live under the eye button at the top of the editor.'),
-      h('h3', {}, 'Publishing'),
+      h('h3', {}, 'Sync & publishing'),
+      h('button', { class: 'export-row', onclick: () => openDrivePanel() }, h('span', { html: icon('import') }),
+        h('span', { class: 'export-meta' }, h('b', {}, 'Google Drive'), h('small', {}, driveStatusText()))),
       h('button', { class: 'export-row', onclick: () => openGithubSetup() }, h('span', { html: icon('star') }),
         h('span', { class: 'export-meta' }, h('b', {}, 'GitHub publishing'), h('small', {}, tokenStatusText()))),
       h('h3', {}, 'Data'),
@@ -63,6 +66,7 @@ export function openHowTo() {
       row('pencil', 'Stylus mode', 'The pen draws; one finger moves the canvas, two fingers zoom. Your hand can rest on the screen.'),
       row('select', 'Cursor mode', 'Drag a finger anywhere to move the crosshair. Hold Draw to paint; slide the Draw button to paint while moving.'),
       row('clock', 'Snapshots', 'Sprite menu → Snapshots: save a named version before big changes and restore it later.'),
+      row('import', 'Google Drive', 'Settings → Google Drive. Sprites always save on the device first, then sync with Pixel Projects on Drive when online. Edits on two devices keep both copies.'),
       row('star', 'Publish', 'Sprite menu → Publish: pushes the sheet/PNG/JSON (and optionally the .aseprite) to your GitHub asset repo in one commit. Works offline: it sends when you\'re back online.'),
       row('share', 'Export', 'Sprite menu (⋮) → Export: .aseprite for Aseprite, PNG, GIF, or a sprite sheet + JSON for your games.'),
       row('import', 'Open Aseprite files', 'New sprite → Open an .aseprite file.'),
@@ -93,7 +97,9 @@ export function openCredits() {
       h('h3', {}, 'Open-source software'),
       h('ul', { class: 'changes' },
         h('li', {}, 'Capacitor (MIT licence) – Ionic.'),
-        h('li', {}, 'fflate (MIT licence) – compression for .aseprite and PNG files.')),
+        h('li', {}, 'fflate (MIT licence) – compression for .aseprite and PNG files.'),
+        h('li', {}, 'capacitor-secure-storage by Aparajita Fishman (MIT licence) – encrypted token storage.'),
+        h('li', {}, 'Capgo Social Login (MPL-2.0 licence) – Google sign-in for Drive.')),
       h('p', { class: 'hint' }, 'All icons, artwork and code in this app are original. Aseprite is a separate product by Igara Studio; this app only reads and writes its public file format.'),
     );
   });

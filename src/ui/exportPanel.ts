@@ -6,9 +6,12 @@ import { settings, saveSettings } from '../app/settings';
 import { shareFiles } from '../app/platform';
 import { VERSION } from '../app/version';
 import { blip } from '../app/sound';
+import { driveConfig, uploadGameAssets } from '../app/sync/service';
+import { publishPrefs } from '../app/githubConfig';
+import { isOnline } from '../app/publishQueue';
 
 /** Export panel: .aseprite source, PNG, GIF and a game-ready sprite sheet + JSON. */
-export function openExportPanel(ed: Editor) {
+export function openExportPanel(ed: Editor, projectId: string) {
   openPanel('Export', (body, panel) => {
     const sp = ed.sprite;
     let scale = settings().exportScale || 1;
@@ -52,6 +55,15 @@ export function openExportPanel(ed: Editor) {
           const s = exportSheet(sp, { scale, layout, appVersion: VERSION });
           return [s.png, s.json];
         })),
+        ...(driveConfig().connected ? [row('import', 'Drive · Game Assets', [`${publishPrefs(projectId).folder || '.'}/${n.sheetPng}`, n.sheetJson, n.png], async () => {
+          if (!(await isOnline())) { toast('You\'re offline – try again when connected'); return; }
+          try {
+            const s = exportSheet(sp, { scale, layout });
+            toast('Uploading to Game Assets…');
+            const count = await uploadGameAssets(publishPrefs(projectId).folder, [s.png, s.json, exportPng(sp, 0, scale)]);
+            blip('ok'); toast(`Saved ${count} files to Drive › Game Assets`);
+          } catch (e) { blip('error'); toast((e as Error).message, 3000); }
+        })] : []),
       );
     };
 

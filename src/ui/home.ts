@@ -15,6 +15,8 @@ import { readAseprite, AseError } from '../core/aseprite';
 import { blip } from '../app/sound';
 import { tokenDaysLeft, githubConfig } from '../app/githubConfig';
 import { openGithubSetup } from './githubSetup';
+import { driveConfig, syncNow, noteProjectDeleted, onSyncStatus } from '../app/sync/service';
+import { openDrivePanel, driveStatusText } from './drivePanel';
 
 interface Template { id: string; name: string; w: number; h: number; grid: TileGrid | null; note: string; }
 
@@ -54,6 +56,7 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
     banner,
     tokenBanner,
     h('header', { class: 'home-head', html: `${markSvg(56)}<div><h1>Kralnu Pixel Labs</h1><small>Pixel art studio</small></div>` }),
+    syncLine(() => renderHome(root, open, updateVersion)),
     primary,
     h('div', { class: 'tile-row home-tiles' },
       last ? tileBtn('plus', 'New sprite', newBtn) : null,
@@ -63,6 +66,20 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
     grid,
     h('div', { class: 'version-tag' }, `v${VERSION}`),
   ));
+}
+
+let offSync: (() => void) | null = null;
+
+/** "Synced 2 min ago · Sync now" line; tapping it opens Drive settings. */
+function syncLine(refresh: () => void): HTMLElement {
+  const cfg = driveConfig();
+  const text = h('span', {}, cfg.connected ? driveStatusText() : 'Google Drive: not connected');
+  const btn = cfg.connected
+    ? h('button', { class: 'btn btn-small', onclick: async (e: Event) => { e.stopPropagation(); await syncNow(); refresh(); } }, 'Sync now')
+    : h('button', { class: 'btn btn-small', onclick: (e: Event) => { e.stopPropagation(); openDrivePanel(refresh); } }, 'Set up');
+  offSync?.();
+  offSync = onSyncStatus((s) => { text.textContent = s.message; btn.toggleAttribute('disabled', s.busy); if (!s.busy) setTimeout(refresh, 600); });
+  return h('div', { class: 'sync-line', onclick: () => openDrivePanel(refresh) }, text, btn);
 }
 
 function projectCard(p: ProjectMeta, open: (id: string) => void, refresh: () => void) {
@@ -97,6 +114,7 @@ function openProjectMenu(p: ProjectMeta, refresh: () => void) {
       }),
       tileBtn('trash', 'Delete', async () => {
         if (!(await confirmDialog('Delete sprite?', `Delete "${p.name}" from this device? This cannot be undone.`, 'Delete', true))) return;
+        noteProjectDeleted(p.id);
         await deleteProject(p.id);
         if (settings().lastProjectId === p.id) saveSettings({ lastProjectId: null });
         panel.close(); refresh();

@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-28 · v0.4.0 · Phases 1-3 and 5 complete_
+_Last updated: 2026-11-28 · v0.5.0 · Phases 1-3, 5 done; 4 and 6 built, waiting on setup_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -30,6 +30,17 @@ _Last updated: 2026-11-28 · v0.4.0 · Phases 1-3 and 5 complete_
 - Reference images and snapshots are separate IndexedDB stores (DB v2);
   snapshots hold `.aseprite` bytes. Reference images are never part of the
   sprite, so they can't reach exports, Drive or GitHub.
+- GitHub publish: `src/app/github.ts` (Git data API, one commit, blob-sha
+  diff), `githubConfig.ts` (repo/branch/prefs; token via `secrets.ts` →
+  Android Keystore), `http.ts` (CapacitorHttp on device), `publishQueue.ts`
+  (offline queue in IndexedDB v3). UI: `publishPanel.ts`, `githubSetup.ts`.
+- Drive sync: `src/app/sync/drive.ts` (REST v3 via fetch), `engine.ts`
+  (pure sync rules, fully tested with a fake Drive), `service.ts` (folders,
+  local store adapter, triggers, snapshots/palettes backup, Game Assets),
+  `googleAuth.ts` (Capgo Social Login, drive.file scope; MainActivity
+  forwards the activity result). UI: `drivePanel.ts`, home sync line.
+  Sync runs on launch, resume, returning home and Sync now; the open sprite
+  is skipped. The Web client ID is entered in the app (or VITE_GOOGLE_WEB_CLIENT_ID).
 - `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).
@@ -56,5 +67,8 @@ _Last updated: 2026-11-28 · v0.4.0 · Phases 1-3 and 5 complete_
 - APKs are debug-signed until the signing-key secrets are added (Kris is
   away from the laptop): each new APK needs an uninstall first, which wipes
   local sprites.
-- Next: Phase 4 (Google Drive sync, option C: drive.file + rclone with the
-  project's own OAuth client; test that first).
+- Waiting on Kris: signing key secrets, Google Cloud project, GitHub token,
+  rclone on the laptop (see docs/SETUP_CHECKLIST.md). Then: verify option C
+  (GOOGLE_DRIVE_SETUP.md §8), real sync test, real publish test, Aseprite check.
+- Ideas for later: encode .aseprite for sync in a Web Worker; Drive changes
+  API for even less data; tags; more brush sizes.

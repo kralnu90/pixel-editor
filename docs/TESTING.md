@@ -54,11 +54,28 @@
    the phone and open it in the app (**New sprite → Open an .aseprite file**).
    Your change should be there.
 
-## Sync test (Phase 4)
+## Sync test
 
-Create a sprite on the phone → edit it on the tablet → open it in Aseprite on
-the laptop → save → the change shows up on the phone. (Steps will be filled in
-with Phase 4.)
+Automated: `tests/sync.test.ts` runs the whole story against an in-memory fake
+of Google Drive: phone creates → tablet pulls and edits → the "laptop" saves
+over the file (as rclone does) → the phone gets both changes. It also checks:
+nothing re-downloads when nothing changed, edits on two devices keep both
+copies, new laptop files appear, deletions go to Drive's trash, a dropped
+connection loses nothing, and the open sprite is left alone.
+
+On real devices (after [GOOGLE_DRIVE_SETUP.md](GOOGLE_DRIVE_SETUP.md) and
+[POPOS_DRIVE.md](POPOS_DRIVE.md)):
+
+1. **Phone:** New sprite "sync test", draw a red dot, go back to the home screen.
+   The sync line says "1 uploaded".
+2. **Tablet:** open the app (or tap Sync now). "sync test" appears. Open it, add
+   a green dot, go back home ("1 uploaded").
+3. **Laptop:** open `~/KralnuDrive/Pixel Projects/projects/sync-test.aseprite`
+   in Aseprite. You see red + green. Add a blue dot, **Ctrl+S**, wait ~10 s.
+4. **Phone:** Sync now → "1 updated". Open "sync test": red, green and blue. ✅
+5. Conflict check (optional): turn on aeroplane mode on the phone, change the
+   sprite; change it on the tablet too (online). Turn the phone back online →
+   sync → you get "sync test (phone conflict)" alongside the original.
 
 ## Publish test
 

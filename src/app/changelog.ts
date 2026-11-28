@@ -1,5 +1,17 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.5.0',
+    date: '2026-11-28',
+    items: [
+      'Publish to GitHub: sends the sprite sheet, JSON, PNG (and optionally the .aseprite) to your asset repo as one commit, only the files that changed.',
+      'Publishing works offline: it queues and sends when you\'re back online.',
+      'GitHub token stored encrypted on the device, with a warning before it expires.',
+      'Google Drive sync (needs a one-time setup): offline-first, keeps both copies when a sprite changed on two devices.',
+      'Export → Drive · Game Assets for game-ready files.',
+      'Snapshots and custom palettes are backed up to Drive too.',
+    ],
+  },
+  {
     version: '0.4.0',
     date: '2026-11-28',
     items: [
