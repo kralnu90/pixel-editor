@@ -6,6 +6,17 @@ export interface ViewCallbacks {
   onRedoGesture(): void;
   onCursor(x: number, y: number, inside: boolean): void;
   onZoom(scale: number): void;
+  /** Called before a one-finger stroke starts; return false to stop it (and swallow the touch). */
+  onBeforeDraw?(): boolean;
+}
+
+export interface OnionSettings {
+  enabled: boolean;
+  prev: number;
+  next: number;
+  /** 0-1 */
+  opacity: number;
+  tint: boolean;
 }
 
 interface Ptr { id: number; x: number; y: number; sx: number; sy: number; type: string; }
@@ -31,6 +42,11 @@ export class CanvasView {
   ox = 0;
   oy = 0;
   showGrid = true;
+  onion: OnionSettings = { enabled: false, prev: 1, next: 1, opacity: 0.35, tint: true };
+  /** While playing, onion skin is hidden. */
+  playing = false;
+  private onionCanvas = document.createElement('canvas');
+  private onionKey = '';
   private dpr = 1;
   private dirty = true;
   private lastRev = -1;
@@ -151,6 +167,10 @@ export class CanvasView {
       }
     }
     ctx.imageSmoothingEnabled = false;
+    if (this.onion.enabled && !this.playing && sp.frames.length > 1) {
+      this.updateOnion();
+      ctx.drawImage(this.onionCanvas, x0, y0, sw, sh);
+    }
     ctx.drawImage(this.sprCanvas, x0, y0, sw, sh);
     ctx.restore();
 
@@ -207,6 +227,47 @@ export class CanvasView {
     }
   }
 
+  /** Build (and cache) one image holding the faded neighbouring frames. */
+  private updateOnion() {
+    const sp = this.ed.sprite, o = this.onion;
+    const key = `${this.ed.revision}|${this.ed.frameId}|${o.prev}|${o.next}|${o.opacity}|${o.tint}|${sp.width}x${sp.height}`;
+    if (key === this.onionKey) return;
+    this.onionKey = key;
+    const oc = this.onionCanvas;
+    oc.width = sp.width; oc.height = sp.height;
+    const octx = oc.getContext('2d')!;
+    octx.clearRect(0, 0, oc.width, oc.height);
+    const tmp = document.createElement('canvas');
+    tmp.width = sp.width; tmp.height = sp.height;
+    const tctx = tmp.getContext('2d')!;
+    const img = tctx.createImageData(sp.width, sp.height);
+    const buf = new Uint32Array(img.data.buffer);
+    const cur = this.ed.frameIndex;
+    // Farthest first, so nearer frames sit on top.
+    const jobs: [number, number][] = [];
+    for (let d = o.prev; d >= 1; d--) jobs.push([cur - d, d]);
+    for (let d = o.next; d >= 1; d--) jobs.push([cur + d, -d]);
+    for (const [fi, d] of jobs) {
+      const f = sp.frames[fi];
+      if (!f) continue;
+      compositeFrame(sp, f.id, buf);
+      if (o.tint) {
+        // Previous frames lean red, next frames lean blue.
+        const [tr, tg, tb] = d > 0 ? [255, 70, 90] : [60, 150, 255];
+        for (let i = 0; i < buf.length; i++) {
+          const c = buf[i];
+          if (!(c >>> 24)) continue;
+          const r = ((c & 255) + tr) >> 1, g = (((c >>> 8) & 255) + tg) >> 1, b = (((c >>> 16) & 255) + tb) >> 1;
+          buf[i] = ((c & 0xff000000) | (b << 16) | (g << 8) | r) >>> 0;
+        }
+      }
+      tctx.putImageData(img, 0, 0);
+      octx.globalAlpha = o.opacity / Math.abs(d);
+      octx.drawImage(tmp, 0, 0);
+    }
+    octx.globalAlpha = 1;
+  }
+
   // ------------------------------------------------------------------ input
 
   toSprite(clientX: number, clientY: number) {
@@ -229,8 +290,13 @@ export class CanvasView {
     }
     const n = this.ptrs.size;
     if (n === 1 && this.mode === 'idle') {
-      this.mode = 'draw';
       this.gestureStart = performance.now();
+      if (this.cb.onBeforeDraw && !this.cb.onBeforeDraw()) {
+        // Treat it like a gesture so the touch does nothing until all fingers lift.
+        this.mode = 'gesture'; this.gestureMax = 1; this.gestureMoved = true;
+        return;
+      }
+      this.mode = 'draw';
       this.ed.begin(this.toSprite(e.clientX, e.clientY));
     } else if (n >= 2) {
       if (this.mode === 'draw') {

@@ -5,8 +5,8 @@ Each phase ends with an installable APK.
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Core drawing + local saving | ✅ v0.1.0 |
-| 2 | Layers, frames, animation (timeline, onion skin, playback) | next |
-| 3 | `.aseprite` import/export (public spec), PNG/GIF, sprite sheet + JSON | |
+| 2 | Layers, frames, animation (timeline, onion skin, playback) | ✅ v0.2.0 |
+| 3 | `.aseprite` import/export (public spec), PNG/GIF, sprite sheet + JSON | next |
 | 4 | Google Drive sync + conflict handling, Google Cloud + Pop!_OS guides | |
 | 5 | Stylus mode, cursor mode, tile mode, reference layer, snapshots | |
 | 6 | GitHub publish, Bluetooth "Send to PC", polish, Kralnu standard review | |

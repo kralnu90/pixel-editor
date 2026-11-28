@@ -51,6 +51,10 @@ export function openHowTo() {
       row('tiles', 'Tool groups', 'Tap a tool to use it. Tap it again (or long-press) for related tools and options.'),
       row('mirror', 'Mirror', 'Draw on both sides at once. The pink dashed line shows the mirror axis.'),
       row('select', 'Select & move', 'Drag to select, then drag inside the box to move the pixels. Tap outside to deselect.'),
+      row('layers', 'Layers', 'Tap the layer button on the timeline to add, hide, reorder, rename or fade layers.'),
+      row('filmAdd', 'Frames', 'Tap + on the timeline to add a frame. Tap the current frame again for duplicate, duration, delete and move.'),
+      row('onion', 'Onion skin', 'Shows nearby frames faintly while you draw. Red = before, blue = after.'),
+      row('play', 'Play', 'Plays the animation using each frame\'s duration. Tap the canvas or Stop to end.'),
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
       row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),
     );

@@ -11,6 +11,7 @@ import { settings, saveSettings } from '../app/settings';
 import { shareFile } from '../app/platform';
 import { blip } from '../app/sound';
 import { openSettingsPanel, openHowTo } from './menus';
+import { createTimeline } from './timeline';
 
 interface Group { id: string; label: string; tools: ToolId[]; }
 
@@ -110,8 +111,54 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     onRedoGesture: () => doRedo(true),
     onCursor: (x, y, inside) => { status.textContent = inside ? `${x}, ${y}` : ''; },
     onZoom: (s) => { zoomLabel.textContent = `${Math.round(s * 100)}%`; },
+    onBeforeDraw: () => {
+      if (playing) { stopPlayback(); return false; }
+      if (ed.blockedByHiddenLayer) { blip('error'); toast(`"${ed.layer.name}" is hidden – show it to draw`, 1800); return false; }
+      return true;
+    },
   });
   view.showGrid = st.showGrid;
+  view.onion = { ...st.onion };
+
+  // ---------------------------------------------------------------- playback
+  let playing = false;
+  let playTimer = 0;
+  let playStartFrame = ed.frameId;
+  const tick = () => {
+    playTimer = window.setTimeout(() => {
+      const fr = ed.sprite.frames;
+      ed.setFrame(fr[(ed.frameIndex + 1) % fr.length].id);
+      tick();
+    }, ed.frame.duration);
+  };
+  const startPlayback = () => {
+    if (ed.sprite.frames.length < 2) { toast('Add a second frame to play an animation'); return; }
+    closePopover();
+    playing = true;
+    view.playing = true;
+    playStartFrame = ed.frameId;
+    timeline.refresh();
+    tick();
+  };
+  function stopPlayback() {
+    if (!playing) return;
+    clearTimeout(playTimer);
+    playing = false;
+    view.playing = false;
+    ed.setFrame(playStartFrame);
+    view.invalidate();
+    timeline.refresh();
+  }
+
+  const timeline = createTimeline(ed, {
+    isPlaying: () => playing,
+    togglePlay: () => (playing ? stopPlayback() : startPlayback()),
+    onion: () => view.onion,
+    setOnion: (o) => { view.onion = o; saveSettings({ onion: o }); view.invalidate(); timeline.refresh(); },
+    placePopover: (pop, anchor) => placePopover(pop, anchor),
+    closePopover: () => closePopover(),
+  });
+  el.insertBefore(timeline.el, pal);
 
   // ---------------------------------------------------------------- toolbar
   let popover: HTMLElement | null = null;
@@ -147,7 +194,7 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     popover = pop;
     document.body.appendChild(pop);
     const a = anchor.getBoundingClientRect(), r = pop.getBoundingClientRect();
-    const landscape = el.classList.contains('is-landscape');
+    const landscape = el.classList.contains('is-landscape') && !!anchor.closest('.toolbar');
     let x: number, y: number;
     if (landscape) {
       x = st.leftHanded ? a.left - r.width - 8 : a.right + 8;
@@ -220,11 +267,13 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     redoBtn.disabled = !ed.history.canRedo;
   };
   const doUndo = (gesture = false) => {
+    stopPlayback();
     const c = ed.undo();
     blip(c ? 'undo' : 'error');
     if (gesture) toast(c ? `Undo: ${c.label}` : 'Nothing to undo', 900);
   };
   const doRedo = (gesture = false) => {
+    stopPlayback();
     const c = ed.redo();
     blip(c ? 'redo' : 'error');
     if (gesture) toast(c ? `Redo: ${c.label}` : 'Nothing to redo', 900);
@@ -319,6 +368,12 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     else if (k === 'delete' || k === 'backspace') ed.clearSelection();
     else if (k === '+' || k === '=') view.zoomBy(1.25);
     else if (k === '-') view.zoomBy(0.8);
+    else if (k === ',' || k === '.') {
+      stopPlayback();
+      const fr = ed.sprite.frames, n = fr.length;
+      ed.setFrame(fr[(ed.frameIndex + (k === '.' ? 1 : n - 1)) % n].id);
+    }
+    else if (k === 'enter') playing ? stopPlayback() : startPlayback();
   };
   window.addEventListener('keydown', onKey);
 
@@ -348,6 +403,8 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
   return {
     el,
     async destroy() {
+      stopPlayback();
+      timeline.destroy();
       closePopover();
       await saveNow();
       view.destroy();
