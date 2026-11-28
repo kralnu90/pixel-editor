@@ -7,7 +7,11 @@ Aseprite on the laptop, plus PNG, GIF and game-ready sprite sheets.
 Inspired by the familiar pixel-editor workflow. All code, icons and artwork
 here are original. It is not affiliated with Aseprite or Igara Studio.
 
+- **👉 Setup to-do list:** [docs/SETUP_CHECKLIST.md](docs/SETUP_CHECKLIST.md)
 - **Install / build:** [docs/BUILD_AND_INSTALL.md](docs/BUILD_AND_INSTALL.md)
+- **Google Drive:** [docs/GOOGLE_DRIVE_SETUP.md](docs/GOOGLE_DRIVE_SETUP.md) · laptop: [docs/POPOS_DRIVE.md](docs/POPOS_DRIVE.md)
+- **GitHub publishing:** [docs/GITHUB_TOKEN.md](docs/GITHUB_TOKEN.md)
+- **Bluetooth fallback:** [docs/BLUETOOTH_POPOS.md](docs/BLUETOOTH_POPOS.md)
 - **Plan and decisions:** [docs/ROADMAP.md](docs/ROADMAP.md)
 - **Testing (incl. checking files in Aseprite):** [docs/TESTING.md](docs/TESTING.md)
 - **Using sprites in web games:** [docs/GAME_ASSETS.md](docs/GAME_ASSETS.md)
