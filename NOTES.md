@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-28 · v0.5.0 · Phases 1-3, 5 done; 4 and 6 built, waiting on setup_
+_Last updated: 2026-11-28 · v0.5.0 · All six phases done and confirmed on real devices_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -64,11 +64,8 @@ _Last updated: 2026-11-28 · v0.5.0 · Phases 1-3, 5 done; 4 and 6 built, waitin
   ~0.4 s (zlib level 1). Phase 4 should encode for Drive in a Web Worker.
 - The update check reads `version.json` from `main`; it 404s quietly until the
   work is merged to `main`.
-- APKs are debug-signed until the signing-key secrets are added (Kris is
-  away from the laptop): each new APK needs an uninstall first, which wipes
-  local sprites.
-- Waiting on Kris: signing key secrets, Google Cloud project, GitHub token,
-  rclone on the laptop (see docs/SETUP_CHECKLIST.md). Then: verify option C
-  (GOOGLE_DRIVE_SETUP.md §8), real sync test, real publish test, Aseprite check.
+- Setup is complete: signed APKs, Google Cloud (drive.file, option C confirmed
+  with rclone), GitHub token, real sync/publish tests and the Aseprite check
+  all passed (see docs/SETUP_CHECKLIST.md).
 - Ideas for later: encode .aseprite for sync in a Web Worker; Drive changes
   API for even less data; tags; more brush sizes.
