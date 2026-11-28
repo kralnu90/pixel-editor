@@ -21,12 +21,13 @@ const DB = 'kralnu-pixel-labs';
 const STORE = 'projects';
 const REFS = 'refs';
 const SNAPS = 'snapshots';
+const QUEUE = 'publishQueue';
 let dbp: Promise<IDBDatabase> | null = null;
 
 function db(): Promise<IDBDatabase> {
   if (!dbp) {
     dbp = new Promise((resolve, reject) => {
-      const req = indexedDB.open(DB, 2);
+      const req = indexedDB.open(DB, 3);
       req.onupgradeneeded = () => {
         const d = req.result;
         if (!d.objectStoreNames.contains(STORE)) d.createObjectStore(STORE, { keyPath: 'id' });
@@ -36,6 +37,8 @@ function db(): Promise<IDBDatabase> {
           const st = d.createObjectStore(SNAPS, { keyPath: 'id' });
           st.createIndex('projectId', 'projectId');
         }
+        // v3: publishes waiting for a connection.
+        if (!d.objectStoreNames.contains(QUEUE)) d.createObjectStore(QUEUE, { keyPath: 'id' });
       };
       req.onsuccess = () => resolve(req.result);
       req.onerror = () => reject(req.error);
@@ -88,6 +91,7 @@ export async function clearAllProjects(): Promise<void> {
   await tx('readwrite', (s) => s.clear());
   await tx('readwrite', (s) => s.clear(), REFS);
   await tx('readwrite', (s) => s.clear(), SNAPS);
+  await tx('readwrite', (s) => s.clear(), QUEUE);
 }
 
 // ------------------------------------------------------------------ reference images
@@ -136,6 +140,23 @@ export async function listSnapshots(projectId: string): Promise<SnapshotMeta[]> 
 export const loadSnapshot = (id: string) => tx<SnapshotRecord | undefined>('readonly', (s) => s.get(id), SNAPS);
 export const saveSnapshot = (r: SnapshotRecord) => tx('readwrite', (s) => s.put(r), SNAPS).then(() => {});
 export const deleteSnapshot = (id: string) => tx('readwrite', (s) => s.delete(id), SNAPS).then(() => {});
+
+// ------------------------------------------------------------------ publish queue
+
+export interface QueuedPublish {
+  id: string;
+  createdAt: number;
+  name: string;
+  owner: string;
+  repo: string;
+  branch: string;
+  message: string;
+  files: { path: string; data: Uint8Array }[];
+  lastError?: string;
+}
+export const listQueue = async () => (await tx<QueuedPublish[]>('readonly', (s) => s.getAll(), QUEUE)).sort((a, b) => a.createdAt - b.createdAt);
+export const putQueued = (q: QueuedPublish) => tx('readwrite', (s) => s.put(q), QUEUE).then(() => {});
+export const removeQueued = (id: string) => tx('readwrite', (s) => s.delete(id), QUEUE).then(() => {});
 
 /** Ask the browser not to evict our storage under pressure. */
 export function requestPersistence() {

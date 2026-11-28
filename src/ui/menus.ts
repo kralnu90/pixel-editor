@@ -8,6 +8,7 @@ import { checkForUpdate } from '../app/update';
 import { VERSION, RELEASES_URL } from '../app/version';
 import { CHANGELOG } from '../app/changelog';
 import { blip } from '../app/sound';
+import { openGithubSetup, tokenStatusText } from './githubSetup';
 
 export function openSettingsPanel(onChange: () => void = () => {}) {
   openPanel('Settings', (body) => {
@@ -25,6 +26,9 @@ export function openSettingsPanel(onChange: () => void = () => {}) {
       toggleRow('Pixel-perfect pencil', s.pixelPerfect, (v) => { saveSettings({ pixelPerfect: v }); onChange(); }, 'Default for new strokes'),
       toggleRow('Left-handed layout', s.leftHanded, (v) => { saveSettings({ leftHanded: v }); onChange(); }, 'Tools on the right in landscape'),
       h('p', { class: 'hint' }, 'Stylus mode, cursor mode and tile mode live under the eye button at the top of the editor.'),
+      h('h3', {}, 'Publishing'),
+      h('button', { class: 'export-row', onclick: () => openGithubSetup() }, h('span', { html: icon('star') }),
+        h('span', { class: 'export-meta' }, h('b', {}, 'GitHub publishing'), h('small', {}, tokenStatusText()))),
       h('h3', {}, 'Data'),
       h('button', { class: 'btn btn-danger wide', onclick: async () => {
         if (!(await confirmDialog('Reset all data?', 'This deletes every sprite, custom palette and setting stored on this device. It cannot be undone.', 'Delete everything', true))) return;
@@ -59,6 +63,7 @@ export function openHowTo() {
       row('pencil', 'Stylus mode', 'The pen draws; one finger moves the canvas, two fingers zoom. Your hand can rest on the screen.'),
       row('select', 'Cursor mode', 'Drag a finger anywhere to move the crosshair. Hold Draw to paint; slide the Draw button to paint while moving.'),
       row('clock', 'Snapshots', 'Sprite menu → Snapshots: save a named version before big changes and restore it later.'),
+      row('star', 'Publish', 'Sprite menu → Publish: pushes the sheet/PNG/JSON (and optionally the .aseprite) to your GitHub asset repo in one commit. Works offline: it sends when you\'re back online.'),
       row('share', 'Export', 'Sprite menu (⋮) → Export: .aseprite for Aseprite, PNG, GIF, or a sprite sheet + JSON for your games.'),
       row('import', 'Open Aseprite files', 'New sprite → Open an .aseprite file.'),
       row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),

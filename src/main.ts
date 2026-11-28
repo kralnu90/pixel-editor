@@ -8,6 +8,7 @@ import { loadProject, requestPersistence } from './app/storage';
 import { saveSettings } from './app/settings';
 import { checkForUpdate } from './app/update';
 import { isNative } from './app/platform';
+import { startPublishQueue, onQueueMessage, processQueue } from './app/publishQueue';
 
 const root = document.getElementById('app')!;
 let editor: EditorScreen | null = null;
@@ -38,6 +39,8 @@ async function boot() {
   await Promise.all([splash(), renderHome(root, openProject, null)]);
 
   checkForUpdate().then((v) => { if (v) { updateVersion = v; if (!editor) renderHome(root, openProject, v); } });
+  onQueueMessage((m) => toast(m, 3500));
+  startPublishQueue();
 
   if (isNative()) {
     CapApp.addListener('backButton', () => {
@@ -47,6 +50,7 @@ async function boot() {
       CapApp.exitApp();
     });
     CapApp.addListener('resume', () => {
+      processQueue();
       checkForUpdate().then((v) => { if (v && v !== updateVersion) { updateVersion = v; if (!editor) renderHome(root, openProject, v); } });
     });
   }

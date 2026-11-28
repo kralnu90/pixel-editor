@@ -13,6 +13,8 @@ import { VERSION, RELEASES_URL } from '../app/version';
 import { openExternal, pickFile } from '../app/platform';
 import { readAseprite, AseError } from '../core/aseprite';
 import { blip } from '../app/sound';
+import { tokenDaysLeft, githubConfig } from '../app/githubConfig';
+import { openGithubSetup } from './githubSetup';
 
 interface Template { id: string; name: string; w: number; h: number; grid: TileGrid | null; note: string; }
 
@@ -42,8 +44,15 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
       h('button', { class: 'btn btn-small btn-primary', onclick: () => openExternal(RELEASES_URL) }, 'Update'))
     : null;
 
+  const days = githubConfig().hasToken ? tokenDaysLeft() : null;
+  const tokenBanner = days != null && days < 14
+    ? h('div', { class: 'update-banner warn' }, h('span', {}, days < 0 ? 'Your GitHub token has expired' : `Your GitHub token expires in ${days} day${days === 1 ? '' : 's'}`),
+      h('button', { class: 'btn btn-small btn-primary', onclick: () => openGithubSetup(() => renderHome(root, open, updateVersion)) }, 'Renew'))
+    : null;
+
   root.replaceChildren(h('div', { class: 'home' },
     banner,
+    tokenBanner,
     h('header', { class: 'home-head', html: `${markSvg(56)}<div><h1>Kralnu Pixel Labs</h1><small>Pixel art studio</small></div>` }),
     primary,
     h('div', { class: 'tile-row home-tiles' },

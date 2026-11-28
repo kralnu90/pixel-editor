@@ -17,6 +17,7 @@
 - Reader edge cases: hidden layers, tile grids, indexed colour, linked cels,
   layer groups, damaged/oversized files.
 - PNG, GIF (decoded by a separate LZW decoder) and sprite sheet + JSON.
+- GitHub publishing (fake GitHub API), tile-mode wrapping.
 
 ## Check the test file in Aseprite (on the Pop!_OS laptop)
 
@@ -59,7 +60,12 @@ Create a sprite on the phone → edit it on the tablet → open it in Aseprite o
 the laptop → save → the change shows up on the phone. (Steps will be filled in
 with Phase 4.)
 
-## Publish test (Phase 6)
+## Publish test
 
-Publish a sprite, change one frame, publish again → only the changed files
-appear, in one new commit. (Steps will be filled in with Phase 6.)
+Automated: `tests/github.test.ts` publishes a sprite to an in-memory fake of
+the GitHub API, changes one frame, publishes again and checks that exactly
+one new commit is made containing only the changed files (and that only
+those blobs are uploaded).
+
+On your real repo: see "Testing publishing" in
+[GITHUB_TOKEN.md](GITHUB_TOKEN.md).

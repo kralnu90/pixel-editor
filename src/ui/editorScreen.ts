@@ -9,6 +9,7 @@ import { openPalettePanel, pickColor } from './palettePanel';
 import { ProjectMeta, saveProject, newId } from '../app/storage';
 import { createReferenceController } from './referencePanel';
 import { openSnapshotsPanel } from './snapshotsPanel';
+import { openPublishPanel } from './publishPanel';
 import { exportAseprite } from '../core/exports';
 import { shareFile } from '../app/platform';
 import { settings, saveSettings } from '../app/settings';
@@ -339,13 +340,14 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
   const openSpriteMenu = () => {
     openPanel('Sprite', (body, p) => {
       body.append(h('div', { class: 'tile-grid' },
+        tileBtn('star', 'Publish', () => { p.close(); saveNow().then(() => openPublishPanel(ed, meta.id)); }),
         tileBtn('share', 'Export', () => { p.close(); openExportPanel(ed); }),
         tileBtn('import', 'Send to PC', () => { p.close(); sendToPc(); }),
         tileBtn('clock', 'Snapshots', () => { p.close(); openSnapshots(); }),
         tileBtn('pencil', 'Rename', () => { p.close(); rename(); }),
-        tileBtn('help', 'How to use', () => openHowTo()),
         tileBtn('gear', 'Settings', () => openSettingsPanel(() => applySettings())),
-      ), h('p', { class: 'hint center' }, `${sprite.width}×${sprite.height} px · ${esc(sprite.paletteName)} palette · ${ed.history.size} history steps`));
+      ), h('button', { class: 'link-btn', onclick: () => openHowTo() }, 'How to use'),
+      h('p', { class: 'hint center' }, `${sprite.width}×${sprite.height} px · ${esc(sprite.paletteName)} palette · ${ed.history.size} history steps`));
     });
   };
 

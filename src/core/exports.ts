@@ -117,3 +117,23 @@ export function exportSheet(sp: Sprite, opts: { scale?: number; layout?: SheetLa
     data,
   };
 }
+
+export interface PublishChoice { sheet: boolean; png: boolean; gif: boolean; source: boolean; scale: number; layout: SheetLayout; }
+
+/**
+ * The files to publish for a sprite, with paths inside `folder`. Output is
+ * deterministic (no dates or app version inside), so an unchanged sprite
+ * produces byte-identical files and nothing is re-uploaded.
+ */
+export function publishFiles(sp: Sprite, folder: string, c: PublishChoice): { path: string; data: Uint8Array }[] {
+  const at = (name: string) => (folder ? `${folder}/${name}` : name);
+  const out: { path: string; data: Uint8Array }[] = [];
+  if (c.sheet) {
+    const s = exportSheet(sp, { scale: c.scale, layout: c.layout });
+    out.push({ path: at(s.png.name), data: s.png.data }, { path: at(s.json.name), data: s.json.data });
+  }
+  if (c.png) { const f = exportPng(sp, 0, c.scale); out.push({ path: at(f.name), data: f.data }); }
+  if (c.gif) { const f = exportGif(sp, c.scale); out.push({ path: at(f.name), data: f.data }); }
+  if (c.source) { const f = exportAseprite(sp); out.push({ path: at(f.name), data: f.data }); }
+  return out;
+}
