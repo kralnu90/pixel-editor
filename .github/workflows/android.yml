@@ -1,0 +1,82 @@
+name: Build Android APK
+
+# Builds an installable APK on every push. Download it from the run's
+# "Artifacts" section. Pushing a tag like v0.1.0 also creates a GitHub Release
+# with the APK attached (the app's "Update" button links there).
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write # only used to attach the APK to a Release on tag pushes
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check for committed secrets
+        run: bash scripts/check-secrets.sh
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npx cap sync android
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Restore signing key (from encrypted repo secrets)
+        env:
+          KEYSTORE_B64: ${{ secrets.KPL_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
+            echo "KPL_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No KPL_KEYSTORE_BASE64 secret: building a DEBUG APK. Debug APKs from different runs can't update each other - set up the signing key (see docs/BUILD_AND_INSTALL.md)."
+          fi
+
+      - name: Build APK
+        working-directory: android
+        env:
+          KPL_KEYSTORE_PASSWORD: ${{ secrets.KPL_KEYSTORE_PASSWORD }}
+          KPL_KEY_ALIAS: ${{ secrets.KPL_KEY_ALIAS }}
+          KPL_KEY_PASSWORD: ${{ secrets.KPL_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "${KPL_KEYSTORE_PATH:-}" ]; then ./gradlew --no-daemon assembleRelease; else ./gradlew --no-daemon assembleDebug; fi
+
+      - name: Name the APK
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          if [ -n "${KPL_KEYSTORE_PATH:-}" ]; then SRC=android/app/build/outputs/apk/release/app-release.apk; KIND=""; else SRC=android/app/build/outputs/apk/debug/app-debug.apk; KIND="-debug"; fi
+          mkdir -p out
+          cp "$SRC" "out/kralnu-pixel-labs-v${VERSION}${KIND}.apk"
+          rm -f "$RUNNER_TEMP/release.keystore"
+          ls -la out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kralnu-pixel-labs-apk
+          path: out/*.apk
+          retention-days: 30
+
+      - name: Attach to GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" out/*.apk --title "Kralnu Pixel Labs $GITHUB_REF_NAME" --notes "Sideload this APK on your phone and tablet." || gh release upload "$GITHUB_REF_NAME" out/*.apk --clobber

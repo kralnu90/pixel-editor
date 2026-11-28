@@ -1,0 +1,112 @@
+import { h, openPanel, tileBtn, toggleRow, confirmDialog, toast } from './dom';
+import { icon } from './icons';
+import { markSvg } from '../brand/mark';
+import { settings, saveSettings, resetSettings } from '../app/settings';
+import { clearAllProjects } from '../app/storage';
+import { openExternal } from '../app/platform';
+import { checkForUpdate } from '../app/update';
+import { VERSION, RELEASES_URL } from '../app/version';
+import { CHANGELOG } from '../app/changelog';
+import { blip } from '../app/sound';
+
+export function openSettingsPanel(onChange: () => void = () => {}) {
+  openPanel('Settings', (body) => {
+    const s = settings();
+    const vol = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(s.sfxVolume * 100), class: 'range' }) as HTMLInputElement;
+    vol.oninput = () => saveSettings({ sfxVolume: +vol.value / 100 });
+    vol.onchange = () => blip('tap');
+    body.append(
+      h('h3', {}, 'Sound'),
+      toggleRow('UI sounds', s.uiSounds, (v) => saveSettings({ uiSounds: v })),
+      h('label', { class: 'field' }, h('span', {}, 'Sound volume'), vol),
+      h('p', { class: 'hint' }, 'No music in a drawing tool – just small clicks you can turn off.'),
+      h('h3', {}, 'Drawing'),
+      toggleRow('Pixel grid', s.showGrid, (v) => { saveSettings({ showGrid: v }); onChange(); }, 'Shown when zoomed in'),
+      toggleRow('Pixel-perfect pencil', s.pixelPerfect, (v) => { saveSettings({ pixelPerfect: v }); onChange(); }, 'Default for new strokes'),
+      toggleRow('Left-handed layout', s.leftHanded, (v) => { saveSettings({ leftHanded: v }); onChange(); }, 'Tools on the right in landscape'),
+      h('h3', {}, 'Coming in later builds'),
+      h('p', { class: 'hint' }, 'Stylus mode and cursor mode (phase 5), Google Drive (phase 4) and GitHub publishing (phase 6).'),
+      h('h3', {}, 'Data'),
+      h('button', { class: 'btn btn-danger wide', onclick: async () => {
+        if (!(await confirmDialog('Reset all data?', 'This deletes every sprite, custom palette and setting stored on this device. It cannot be undone.', 'Delete everything', true))) return;
+        if (!(await confirmDialog('Are you sure?', 'Last chance: all local sprites will be gone.', 'Yes, reset', true))) return;
+        await clearAllProjects();
+        try { localStorage.clear(); } catch { /* ignore */ }
+        resetSettings();
+        location.reload();
+      } }, 'Reset save data'),
+    );
+  });
+}
+
+export function openHowTo() {
+  const row = (ic: Parameters<typeof icon>[0], title: string, text: string) =>
+    h('div', { class: 'howto-row', html: `${icon(ic)}<div><b>${title}</b><small>${text}</small></div>` });
+  openPanel('How to use', (body) => {
+    body.append(
+      row('pencil', 'Draw', 'One finger draws with the current tool.'),
+      row('fit', 'Zoom & move', 'Pinch with two fingers to zoom, drag with two fingers to pan.'),
+      row('undo', 'Undo', 'Tap the canvas with two fingers at once.'),
+      row('redo', 'Redo', 'Tap the canvas with three fingers at once.'),
+      row('tiles', 'Tool groups', 'Tap a tool to use it. Tap it again (or long-press) for related tools and options.'),
+      row('mirror', 'Mirror', 'Draw on both sides at once. The pink dashed line shows the mirror axis.'),
+      row('select', 'Select & move', 'Drag to select, then drag inside the box to move the pixels. Tap outside to deselect.'),
+      row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
+      row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),
+    );
+  });
+}
+
+export function openWhatsNew() {
+  openPanel("What's New", (body) => {
+    for (const v of CHANGELOG) {
+      body.append(h('h3', {}, `v${v.version} · ${v.date}`), h('ul', { class: 'changes' }, ...v.items.map((i) => h('li', {}, i))));
+    }
+  });
+}
+
+export function openCredits() {
+  openPanel('Credits', (body) => {
+    body.append(
+      h('div', { class: 'credits-head', html: `${markSvg(72, true)}<div><b>Kralnu Pixel Labs</b><small>v${VERSION}</small></div>` }),
+      h('p', {}, 'Ideas, design and testing by Kris. Built with Claude, an AI by Anthropic.'),
+      h('p', {}, h('b', {}, 'Kralnu Games'), h('br'), 'kralnugames.com', h('br'), 'hello@kralnugames.com'),
+      h('h3', {}, 'Palettes'),
+      h('ul', { class: 'changes' },
+        h('li', {}, 'PICO-8 palette – from the PICO-8 fantasy console by Lexaloffle Games.'),
+        h('li', {}, 'DB16 and DB32 – by DawnBringer, shared freely for pixel artists.'),
+        h('li', {}, 'Game Boy – four classic green tones in the style of the original handheld.')),
+      h('h3', {}, 'Open-source software'),
+      h('ul', { class: 'changes' },
+        h('li', {}, 'Capacitor (MIT licence) – Ionic.')),
+      h('p', { class: 'hint' }, 'All icons, artwork and code in this app are original. Aseprite is a separate product by Igara Studio; this app only reads and writes its public file format.'),
+    );
+  });
+}
+
+export function openMorePanel(onUpdateFound: (v: string) => void) {
+  openPanel('More', (body, p) => {
+    body.append(h('div', { class: 'tile-grid' },
+      tileBtn('help', 'How to use', () => openHowTo()),
+      tileBtn('sparkle', "What's New", () => openWhatsNew()),
+      tileBtn('star', 'Credits', () => openCredits()),
+      tileBtn('mail', 'Review', () => openExternal('mailto:hello@kralnugames.com?subject=' + encodeURIComponent(`Kralnu Pixel Labs v${VERSION} feedback`))),
+      tileBtn('heart', 'Support', () => openSupport()),
+      tileBtn('import', 'Get Latest Version', async () => {
+        toast('Checking for updates…');
+        const v = await checkForUpdate();
+        if (v) { onUpdateFound(v); p.close(); openExternal(RELEASES_URL); }
+        else toast(navigator.onLine ? `You have the latest version (v${VERSION})` : 'You are offline', 2500);
+      }),
+    ));
+  });
+}
+
+function openSupport() {
+  openPanel('Support', (body) => {
+    body.append(
+      h('p', {}, 'Enjoying Kralnu Pixel Labs? You can support Kralnu Games on Ko-fi.'),
+      h('button', { class: 'btn btn-primary wide', onclick: () => openExternal('https://ko-fi.com/kralnu90') }, 'Open Ko-fi'),
+    );
+  });
+}

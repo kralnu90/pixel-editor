@@ -1,0 +1,161 @@
+import { h, openPanel, tileBtn, toast, confirmDialog, promptDialog, onLongPress, esc } from './dom';
+import { icon } from './icons';
+import { markSvg } from '../brand/mark';
+import { listProjects, loadProject, saveProject, deleteProject, newId, ProjectMeta } from '../app/storage';
+import { settings, saveSettings } from '../app/settings';
+import { createSprite, cloneSprite, MIN_SIZE, MAX_SIZE, clampSize, TileGrid } from '../core/sprite';
+import { PRESET_PALETTES, DEFAULT_PALETTE, Palette } from '../core/palettes';
+import { toCss } from '../core/color';
+import { customPalettes } from './palettePanel';
+import { openSettingsPanel, openMorePanel } from './menus';
+import { makeThumb } from './editorScreen';
+import { VERSION, RELEASES_URL } from '../app/version';
+import { openExternal } from '../app/platform';
+import { blip } from '../app/sound';
+
+interface Template { id: string; name: string; w: number; h: number; grid: TileGrid | null; note: string; }
+
+export const TEMPLATES: Template[] = [
+  { id: 'char16', name: '16×16 Character', w: 16, h: 16, grid: null, note: 'Classic small hero or enemy' },
+  { id: 'spr32', name: '32×32 Sprite', w: 32, h: 32, grid: null, note: 'More detail, still tiny' },
+  { id: 'big64', name: '64×64 Large', w: 64, h: 64, grid: null, note: 'Bosses and portraits' },
+  { id: 'tiles', name: 'Tileset 128×128', w: 128, h: 128, grid: { w: 16, h: 16 }, note: '8×8 grid of 16 px tiles' },
+];
+
+export async function renderHome(root: HTMLElement, open: (id: string) => void, updateVersion: string | null) {
+  const projects = await listProjects();
+  const last = projects.find((p) => p.id === settings().lastProjectId) ?? projects[0];
+
+  const newBtn = () => openNewSprite(async (id) => open(id));
+  const primary = last
+    ? h('button', { class: 'primary-btn', onclick: () => { blip('ok'); open(last.id); } },
+      h('img', { src: last.thumb, alt: '' }),
+      h('span', {}, h('b', {}, 'Continue'), h('small', {}, last.name)))
+    : h('button', { class: 'primary-btn', onclick: () => { blip('ok'); newBtn(); }, html: `${icon('plus')}<span><b>New sprite</b><small>Start drawing</small></span>` });
+
+  const grid = h('div', { class: 'project-grid' });
+  for (const p of projects) grid.append(projectCard(p, open, () => renderHome(root, open, updateVersion)));
+
+  const banner = updateVersion
+    ? h('div', { class: 'update-banner' }, h('span', {}, `A new version is available (v${updateVersion})`),
+      h('button', { class: 'btn btn-small btn-primary', onclick: () => openExternal(RELEASES_URL) }, 'Update'))
+    : null;
+
+  root.replaceChildren(h('div', { class: 'home' },
+    banner,
+    h('header', { class: 'home-head', html: `${markSvg(56)}<div><h1>Kralnu Pixel Labs</h1><small>Pixel art studio</small></div>` }),
+    primary,
+    h('div', { class: 'tile-row home-tiles' },
+      last ? tileBtn('plus', 'New sprite', newBtn) : null,
+      tileBtn('gear', 'Settings', () => openSettingsPanel()),
+      tileBtn('tiles', 'More', () => openMorePanel(() => {}))),
+    projects.length ? h('h2', { class: 'section-title' }, `Your sprites (${projects.length})`) : h('p', { class: 'hint center' }, 'Your sprites will appear here.'),
+    grid,
+    h('div', { class: 'version-tag' }, `v${VERSION}`),
+  ));
+}
+
+function projectCard(p: ProjectMeta, open: (id: string) => void, refresh: () => void) {
+  const card = h('button', { class: 'project-card', onclick: () => { blip('tap'); open(p.id); } },
+    h('div', { class: 'thumb' }, h('img', { src: p.thumb, alt: '' })),
+    h('b', {}, p.name),
+    h('small', {}, `${p.width}×${p.height}${p.frames > 1 ? ` · ${p.frames} frames` : ''}`));
+  onLongPress(card, () => openProjectMenu(p, refresh));
+  return card;
+}
+
+function openProjectMenu(p: ProjectMeta, refresh: () => void) {
+  openPanel(p.name, (body, panel) => {
+    body.append(h('div', { class: 'tile-grid' },
+      tileBtn('pencil', 'Rename', async () => {
+        const name = await promptDialog('Rename sprite', 'Name', p.name, 'Rename');
+        if (!name) return;
+        const rec = await loadProject(p.id);
+        if (!rec) return;
+        rec.sprite.name = name;
+        await saveProject({ ...rec.meta, name, updatedAt: Date.now() }, rec.sprite);
+        panel.close(); refresh();
+      }),
+      tileBtn('duplicate', 'Duplicate', async () => {
+        const rec = await loadProject(p.id);
+        if (!rec) return;
+        const sprite = cloneSprite(rec.sprite);
+        sprite.name = `${rec.sprite.name} copy`;
+        const now = Date.now();
+        await saveProject({ ...rec.meta, id: newId(), name: sprite.name, createdAt: now, updatedAt: now }, sprite);
+        panel.close(); toast('Duplicated'); refresh();
+      }),
+      tileBtn('trash', 'Delete', async () => {
+        if (!(await confirmDialog('Delete sprite?', `Delete "${p.name}" from this device? This cannot be undone.`, 'Delete', true))) return;
+        await deleteProject(p.id);
+        if (settings().lastProjectId === p.id) saveSettings({ lastProjectId: null });
+        panel.close(); refresh();
+      }),
+    ));
+  });
+}
+
+function openNewSprite(onCreated: (id: string) => void) {
+  openPanel('New sprite', (body, panel) => {
+    let tpl: Template | null = TEMPLATES[0];
+    let w = 16, hgt = 16, tileSize = 0;
+    const palettes: Palette[] = [...PRESET_PALETTES, ...customPalettes()];
+    let palIdx = palettes.indexOf(DEFAULT_PALETTE);
+
+    const nameIn = h('input', { class: 'text-input', type: 'text', value: 'Untitled', maxlength: 60 }) as HTMLInputElement;
+    const tplRow = h('div', { class: 'template-grid' });
+    const custom = h('div', { class: 'custom-size' });
+    const palRow = h('div', { class: 'pal-pick' });
+
+    const stepper = (label: string, get: () => number, set: (v: number) => void) => {
+      const input = h('input', { class: 'num', type: 'number', min: MIN_SIZE, max: MAX_SIZE, value: get(), inputmode: 'numeric' }) as HTMLInputElement;
+      input.onchange = () => { set(clampSize(+input.value)); input.value = String(get()); };
+      const bump = (d: number) => { set(clampSize(get() + d)); input.value = String(get()); };
+      return h('label', { class: 'stepper' }, h('span', {}, label),
+        h('button', { class: 'btn btn-small', onclick: () => bump(get() <= 16 ? -8 : -16) }, '−'),
+        input,
+        h('button', { class: 'btn btn-small', onclick: () => bump(get() < 16 ? 8 : 16) }, '+'));
+    };
+
+    const render = () => {
+      tplRow.replaceChildren(...TEMPLATES.map((t) => h('button', {
+        class: `template ${tpl?.id === t.id ? 'on' : ''}`,
+        onclick: () => { tpl = t; w = t.w; hgt = t.h; tileSize = t.grid?.w ?? 0; render(); },
+      }, h('b', {}, t.name), h('small', {}, t.note))),
+      h('button', { class: `template ${!tpl ? 'on' : ''}`, onclick: () => { tpl = null; render(); } },
+        h('b', {}, 'Custom size'), h('small', {}, `${MIN_SIZE}–${MAX_SIZE} px`)));
+      custom.style.display = tpl ? 'none' : '';
+      if (!tpl) {
+        const tileSel = h('select', { class: 'select' },
+          ...[0, 8, 16, 32].map((n) => h('option', { value: n, selected: n === tileSize }, n ? `${n}×${n} tiles` : 'No tile grid'))) as HTMLSelectElement;
+        tileSel.onchange = () => { tileSize = +tileSel.value; };
+        custom.replaceChildren(
+          stepper('Width', () => w, (v) => { w = v; }),
+          stepper('Height', () => hgt, (v) => { hgt = v; }),
+          h('label', { class: 'field' }, h('span', {}, 'Tile grid'), tileSel));
+      }
+      palRow.replaceChildren(...palettes.map((p, i) => h('button', {
+        class: `pal-chip ${i === palIdx ? 'on' : ''}`, onclick: () => { palIdx = i; render(); },
+      }, h('span', { class: 'pal-mini' }, ...p.colors.slice(0, 8).map((c) => h('i', { style: { background: toCss(c) } }))), esc(p.name))));
+    };
+
+    body.append(
+      h('label', { class: 'field' }, h('span', {}, 'Name'), nameIn),
+      h('h3', {}, 'Size'), tplRow, custom,
+      h('h3', {}, 'Palette'), palRow,
+      h('div', { class: 'row-btns' },
+        h('button', { class: 'btn btn-primary wide', onclick: async () => {
+          const pal = palettes[palIdx] ?? DEFAULT_PALETTE;
+          const grid = tileSize ? { w: tileSize, h: tileSize } : null;
+          const sprite = createSprite({ name: nameIn.value.trim() || 'Untitled', width: w, height: hgt, palette: pal.colors, paletteName: pal.name, grid });
+          const now = Date.now();
+          const meta: ProjectMeta = { id: newId(), name: sprite.name, width: sprite.width, height: sprite.height, frames: 1, createdAt: now, updatedAt: now, thumb: makeThumb(sprite, sprite.frames[0].id) };
+          await saveProject(meta, sprite);
+          blip('ok');
+          panel.close();
+          onCreated(meta.id);
+        } }, 'Create sprite')),
+    );
+    render();
+  }, { wide: true });
+}

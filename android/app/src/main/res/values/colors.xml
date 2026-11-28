@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="kpl_bg">#1b1726</color>
+    <color name="colorPrimary">#1b1726</color>
+    <color name="colorPrimaryDark">#1b1726</color>
+    <color name="colorAccent">#ffc94d</color>
+</resources>

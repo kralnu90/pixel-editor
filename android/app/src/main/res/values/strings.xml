@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Kralnu Pixel Labs</string>
+    <string name="title_activity_main">Kralnu Pixel Labs</string>
+    <string name="package_name">com.kralnugames.pixellabs</string>
+    <string name="custom_url_scheme">com.kralnugames.pixellabs</string>
+</resources>
