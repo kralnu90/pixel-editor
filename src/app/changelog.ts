@@ -1,5 +1,18 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.4.0',
+    date: '2026-11-28',
+    items: [
+      'Stylus mode: the pen draws, fingers only move and zoom, and a resting hand is ignored.',
+      'Cursor mode: drag anywhere to aim a crosshair, hold the Draw button to paint precisely.',
+      'Tile mode: live 3×3 repeat preview; drawing wraps around the edges for seamless tiles.',
+      'Reference image: trace over a photo or sketch with adjustable opacity, size and position. Never exported.',
+      'Snapshots: save named versions and roll back (a safety copy is kept automatically).',
+      'Send to PC: share the .aseprite file (e.g. over Bluetooth) from the sprite menu.',
+      'New eye button at the top for view and input options.',
+    ],
+  },
+  {
     version: '0.3.0',
     date: '2026-11-28',
     items: [

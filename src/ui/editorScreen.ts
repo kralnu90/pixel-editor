@@ -3,10 +3,14 @@ import { CanvasView } from '../editor/view';
 import { Sprite, compositeFrame } from '../core/sprite';
 import { toCss, toHex } from '../core/color';
 import { simpleCommand } from '../core/history';
-import { h, iconBtn, openPanel, toast, promptDialog, toggleRow, tileBtn, onLongPress, esc } from './dom';
+import { h, iconBtn, openPanel, toast, promptDialog, toggleRow, tileBtn, onLongPress, esc, confirmDialog } from './dom';
 import { icon, IconName } from './icons';
 import { openPalettePanel, pickColor } from './palettePanel';
-import { ProjectMeta, saveProject } from '../app/storage';
+import { ProjectMeta, saveProject, newId } from '../app/storage';
+import { createReferenceController } from './referencePanel';
+import { openSnapshotsPanel } from './snapshotsPanel';
+import { exportAseprite } from '../core/exports';
+import { shareFile } from '../app/platform';
 import { settings, saveSettings } from '../app/settings';
 import { blip } from '../app/sound';
 import { openSettingsPanel, openHowTo } from './menus';
@@ -49,7 +53,7 @@ export function makeThumb(sp: Sprite, frameId: number, size = 96): string {
 
 export interface EditorScreen { el: HTMLElement; destroy(): Promise<void>; handleBack(): boolean; }
 
-export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite, goHome: () => void): EditorScreen {
+export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite, goHome: () => void, openProject: (id: string) => void): EditorScreen {
   const st = settings();
   const ed = new Editor(sprite);
   ed.opts.pixelPerfect = st.pixelPerfect;
@@ -65,12 +69,38 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     nameBtn,
     h('div', { class: 'spacer' }),
     zoomLabel, undoBtn, redoBtn,
+    iconBtn('eye', 'View and input', () => openViewPopover(), 'mode-btn'),
     iconBtn('dots', 'Sprite menu', () => openSpriteMenu()));
 
   const stage = h('div', { class: 'stage' });
   const status = h('div', { class: 'status' });
   const fitBtn = iconBtn('fit', 'Zoom to fit', () => view.fit(), 'fit-btn');
-  stage.append(status, fitBtn);
+  // Cursor mode: hold to paint at the crosshair; drag the button to move it while painting.
+  const drawBtn = h('button', { class: 'draw-btn', 'aria-label': 'Draw at cursor', html: `${icon('pencil')}<span>Draw</span>`, style: { display: 'none' } });
+  let drawBtnPtr = -1, dbx = 0, dby = 0;
+  drawBtn.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    try { drawBtn.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+    drawBtnPtr = e.pointerId; dbx = e.clientX; dby = e.clientY;
+    drawBtn.classList.add('down');
+    view.cursorDown();
+  });
+  drawBtn.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== drawBtnPtr) return;
+    view.moveCursorBy(e.clientX - dbx, e.clientY - dby);
+    dbx = e.clientX; dby = e.clientY;
+  });
+  const drawBtnUp = (e: PointerEvent) => {
+    if (e.pointerId !== drawBtnPtr) return;
+    drawBtnPtr = -1;
+    drawBtn.classList.remove('down');
+    view.cursorUp();
+  };
+  drawBtn.addEventListener('pointerup', drawBtnUp);
+  drawBtn.addEventListener('pointercancel', drawBtnUp);
+  drawBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+  const doneBtn = h('button', { class: 'btn btn-primary done-btn', style: { display: 'none' }, onclick: () => refCtl.endAdjust() }, 'Done moving reference');
+  stage.append(status, fitBtn, drawBtn, doneBtn);
 
   const colorBtn = h('button', { class: 'cur-color', 'aria-label': 'Palette', onclick: () => { blip('tap'); openPalettePanel(ed); } });
   onLongPress(colorBtn, async () => {
@@ -94,8 +124,48 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
       if (ed.blockedByHiddenLayer) { blip('error'); toast(`"${ed.layer.name}" is hidden – show it to draw`, 1800); return false; }
       return true;
     },
+    onPenSeen: async () => {
+      if (view.stylusMode || settings().stylusOffered) return;
+      saveSettings({ stylusOffered: true });
+      if (await confirmDialog('Stylus detected', 'Turn on stylus mode? The pen draws and your fingers only move and zoom, so a resting hand won\'t leave marks. You can change this any time with the eye button at the top.', 'Turn on')) setInputMode('stylus', true);
+    },
+    onReferenceMoved: () => refCtl.persist(),
   });
   view.showGrid = st.showGrid;
+  view.stylusMode = st.stylusMode;
+
+  // ---------------------------------------------------------------- reference image
+  const refCtl = createReferenceController(meta.id, view, () => ({ w: ed.w, h: ed.h }));
+  refCtl.onAdjustChange = (on) => { doneBtn.style.display = on ? '' : 'none'; };
+  refCtl.load();
+
+  // ---------------------------------------------------------------- view & input modes
+  function setInputMode(which: 'stylus' | 'cursor', on: boolean) {
+    if (which === 'stylus') { view.stylusMode = on; saveSettings({ stylusMode: on }); }
+    else {
+      view.cursorMode = on;
+      saveSettings({ cursorMode: on });
+      drawBtn.style.display = on ? '' : 'none';
+    }
+    toast(which === 'stylus' ? (on ? 'Stylus mode: pen draws, fingers move' : 'Stylus mode off') : (on ? 'Cursor mode: drag to aim, hold Draw to paint' : 'Cursor mode off'), 2000);
+  }
+  const setTileMode = (on: boolean) => {
+    view.tileMode = on;
+    ed.opts.wrap = on;
+    view.fit();
+  };
+  const openViewPopover = () => {
+    const anchor = top.querySelector<HTMLElement>('.mode-btn')!;
+    placePopover(h('div', { class: 'popover popover-wide' },
+      h('p', { class: 'pop-title' }, 'View'),
+      toggleRow('Pixel grid', view.showGrid, (v) => { view.showGrid = v; saveSettings({ showGrid: v }); view.invalidate(); }),
+      toggleRow('Tile mode', view.tileMode, (v) => setTileMode(v), 'Live 3×3 repeat; drawing wraps at the edges'),
+      h('button', { class: 'btn wide', style: { marginTop: '4px' }, onclick: () => { closePopover(); refCtl.openPanel(); } }, view.reference ? 'Reference image…' : 'Add a reference image…'),
+      h('p', { class: 'pop-title', style: { marginTop: '12px' } }, 'Input'),
+      toggleRow('Stylus mode', view.stylusMode, (v) => setInputMode('stylus', v), 'Pen draws, fingers move and zoom'),
+      toggleRow('Cursor mode', view.cursorMode, (v) => setInputMode('cursor', v), 'Precise finger drawing with a crosshair')), anchor);
+  };
+  if (st.cursorMode) { view.cursorMode = true; drawBtn.style.display = ''; }
   view.onion = { ...st.onion };
 
   // ---------------------------------------------------------------- playback
@@ -269,17 +339,48 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
   const openSpriteMenu = () => {
     openPanel('Sprite', (body, p) => {
       body.append(h('div', { class: 'tile-grid' },
-        tileBtn('fit', 'Zoom to fit', () => { view.fit(); p.close(); }),
-        tileBtn('grid', view.showGrid ? 'Hide pixel grid' : 'Show pixel grid', () => {
-          view.showGrid = !view.showGrid; saveSettings({ showGrid: view.showGrid }); view.invalidate(); p.close();
-        }),
         tileBtn('share', 'Export', () => { p.close(); openExportPanel(ed); }),
+        tileBtn('import', 'Send to PC', () => { p.close(); sendToPc(); }),
+        tileBtn('clock', 'Snapshots', () => { p.close(); openSnapshots(); }),
         tileBtn('pencil', 'Rename', () => { p.close(); rename(); }),
         tileBtn('help', 'How to use', () => openHowTo()),
         tileBtn('gear', 'Settings', () => openSettingsPanel(() => applySettings())),
       ), h('p', { class: 'hint center' }, `${sprite.width}×${sprite.height} px · ${esc(sprite.paletteName)} palette · ${ed.history.size} history steps`));
     });
   };
+
+  /** Share the .aseprite file via Android's share sheet (pick Bluetooth to send it to the laptop). */
+  const sendToPc = async () => {
+    try {
+      toast('Pick Bluetooth (or any app) in the list', 2500);
+      const f = exportAseprite(ed.sprite);
+      await shareFile(f.name, f.data, f.mime, 'Send to PC');
+    } catch { toast('Sharing cancelled'); }
+  };
+
+  const openSnapshots = () => openSnapshotsPanel({
+    projectId: meta.id,
+    sprite: () => ed.sprite,
+    thumb: () => makeThumb(ed.sprite, ed.sprite.frames[0].id),
+    restore: async (sp) => {
+      await saveNow();
+      sp.name = ed.sprite.name;
+      meta.updatedAt = Date.now();
+      meta.frames = sp.frames.length;
+      meta.width = sp.width; meta.height = sp.height;
+      meta.thumb = makeThumb(sp, sp.frames[0].id);
+      await saveProject(meta, sp);
+      openProject(meta.id);
+    },
+    openCopy: async (sp, name) => {
+      await saveNow();
+      sp.name = name;
+      const now = Date.now();
+      const m: ProjectMeta = { id: newId(), name, width: sp.width, height: sp.height, frames: sp.frames.length, createdAt: now, updatedAt: now, thumb: makeThumb(sp, sp.frames[0].id) };
+      await saveProject(m, sp);
+      openProject(m.id);
+    },
+  });
 
   const applySettings = () => {
     const s = settings();
@@ -376,6 +477,7 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     },
     handleBack() {
       if (popover) { closePopover(); return true; }
+      if (view.adjustReference) { refCtl.endAdjust(); return true; }
       return false;
     },
   };

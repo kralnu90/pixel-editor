@@ -12,6 +12,9 @@ export interface Settings {
   timelineOpen: boolean;
   exportScale: number;
   sheetLayout: 'row' | 'grid';
+  stylusMode: boolean;
+  cursorMode: boolean;
+  stylusOffered: boolean;
 }
 
 const KEY = 'kpl.settings.v1';
@@ -28,6 +31,9 @@ const DEFAULTS: Settings = {
   timelineOpen: true,
   exportScale: 1,
   sheetLayout: 'row',
+  stylusMode: false,
+  cursorMode: false,
+  stylusOffered: false,
 };
 
 let cache: Settings | null = null;

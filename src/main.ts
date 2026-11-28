@@ -23,7 +23,7 @@ async function openProject(id: string) {
   if (!rec) { toast('Could not open that sprite'); return goHome(); }
   saveSettings({ lastProjectId: id });
   if (editor) await editor.destroy();
-  editor = openEditor(root, rec.meta, rec.sprite, goHome);
+  editor = openEditor(root, rec.meta, rec.sprite, goHome, openProject);
 }
 
 function splash(): Promise<void> {

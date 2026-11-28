@@ -104,3 +104,33 @@ describe('History', () => {
     expect(h.size).toBe(2);
   });
 });
+
+describe('tile mode wrapping', () => {
+  it('strokes past the right edge continue on the left', () => {
+    const ed = mk();
+    ed.opts.wrap = true;
+    ed.opts.pixelPerfect = false;
+    ed.begin({ x: 6, y: 3 }); ed.move({ x: 9, y: 3 }); ed.end();
+    expect(px(ed, 6, 3)).toBe(RED);
+    expect(px(ed, 7, 3)).toBe(RED);
+    expect(px(ed, 0, 3)).toBe(RED);
+    expect(px(ed, 1, 3)).toBe(RED);
+    expect(px(ed, 2, 3)).toBe(0);
+  });
+  it('fill and eyedropper work from a neighbouring tile', () => {
+    const ed = mk();
+    ed.opts.wrap = true;
+    ed.setTool('fill');
+    ed.begin({ x: -3, y: 10 }); ed.end(); // = (5, 2)
+    expect(px(ed, 0, 0)).toBe(RED);
+    ed.setColor(0);
+    ed.setTool('picker');
+    ed.begin({ x: 12, y: -1 }); ed.end();
+    expect(ed.color).toBe(RED);
+  });
+  it('without tile mode, off-canvas pixels are ignored', () => {
+    const ed = mk();
+    ed.begin({ x: 9, y: 3 }); ed.end();
+    expect([...ed.activeCel].every((v) => v === 0)).toBe(true);
+  });
+});

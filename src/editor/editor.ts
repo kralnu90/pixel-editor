@@ -30,6 +30,8 @@ export interface ToolOptions {
   filled: boolean;
   mirrorX: boolean;
   mirrorY: boolean;
+  /** Tile mode: drawing past an edge continues on the opposite side. */
+  wrap: boolean;
 }
 
 /**
@@ -42,7 +44,7 @@ export class Editor {
   frameId: number;
   color: RGBA;
   tool: ToolId = 'pencil';
-  opts: ToolOptions = { pixelPerfect: true, filled: false, mirrorX: false, mirrorY: false };
+  opts: ToolOptions = { pixelPerfect: true, filled: false, mirrorX: false, mirrorY: false, wrap: false };
   selection: Rect | null = null;
   private floating: Floating | null = null;
   private stroke: Stroke | null = null;
@@ -86,8 +88,15 @@ export class Editor {
 
   // ---------------------------------------------------------------- strokes
 
+  /** Wrap a point onto the canvas in tile mode. */
+  private wrapPt(p: Pt): Pt {
+    if (!this.opts.wrap) return p;
+    return { x: ((p.x % this.w) + this.w) % this.w, y: ((p.y % this.h) + this.h) % this.h };
+  }
+
   begin(p: Pt) {
     if (this.stroke) this.cancel();
+    if (this.tool === 'fill' || this.tool === 'picker' || this.tool === 'select') p = this.wrapPt(p);
     const cel = this.activeCel;
     if (this.tool !== 'select') this.anchor();
     const s: Stroke = {
@@ -125,6 +134,7 @@ export class Editor {
   }
 
   move(p: Pt) {
+    if (this.tool === 'picker' || this.tool === 'select') p = this.wrapPt(p);
     const s = this.stroke;
     if (!s || (p.x === s.last.x && p.y === s.last.y)) return;
     switch (s.tool) {
@@ -208,14 +218,16 @@ export class Editor {
   }
 
   private plot(cel: Uint32Array, x: number, y: number, c: RGBA) {
-    for (const q of this.mirrorPoints(x, y)) {
+    for (let q of this.mirrorPoints(x, y)) {
+      q = this.wrapPt(q);
       if (q.x < 0 || q.y < 0 || q.x >= this.w || q.y >= this.h || !this.inSel(q.x, q.y)) continue;
       cel[q.y * this.w + q.x] = c;
     }
   }
 
   private unplot(s: Stroke, x: number, y: number) {
-    for (const q of this.mirrorPoints(x, y)) {
+    for (let q of this.mirrorPoints(x, y)) {
+      q = this.wrapPt(q);
       if (q.x < 0 || q.y < 0 || q.x >= this.w || q.y >= this.h) continue;
       const i = q.y * this.w + q.x;
       s.cel[i] = s.snapshot[i];

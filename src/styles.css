@@ -289,3 +289,17 @@ h1, h2, h3 { margin: 0; }
 .export-meta { min-width: 0; display: flex; flex-direction: column; }
 .export-meta small { color: var(--muted); font-size: 12px; font-family: ui-monospace, monospace; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip.on { border-color: var(--gold); color: var(--gold); }
+
+/* snapshots */
+.snap-list { display: flex; flex-direction: column; gap: 6px; }
+.snap-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); }
+.snap-actions { display: flex; gap: 6px; flex: none; }
+
+/* cursor mode + reference adjust */
+.draw-btn { position: absolute; right: 16px; bottom: 60px; z-index: 3; width: 84px; height: 84px; border-radius: 50%; border: 3px solid #0008;
+  background: var(--gold); color: #2a1d05; font-weight: 800; font-size: 14px; touch-action: none; box-shadow: 0 6px 20px #0008; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.draw-btn .ico { width: 26px; height: 26px; }
+.draw-btn.down { background: #ffe08a; transform: scale(.96); }
+.left-handed .draw-btn { right: auto; left: 16px; }
+.done-btn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 14px; z-index: 3; }
+.mode-btn.on { color: var(--gold); }

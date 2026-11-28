@@ -24,8 +24,7 @@ export function openSettingsPanel(onChange: () => void = () => {}) {
       toggleRow('Pixel grid', s.showGrid, (v) => { saveSettings({ showGrid: v }); onChange(); }, 'Shown when zoomed in'),
       toggleRow('Pixel-perfect pencil', s.pixelPerfect, (v) => { saveSettings({ pixelPerfect: v }); onChange(); }, 'Default for new strokes'),
       toggleRow('Left-handed layout', s.leftHanded, (v) => { saveSettings({ leftHanded: v }); onChange(); }, 'Tools on the right in landscape'),
-      h('h3', {}, 'Coming in later builds'),
-      h('p', { class: 'hint' }, 'Stylus mode and cursor mode (phase 5), Google Drive (phase 4) and GitHub publishing (phase 6).'),
+      h('p', { class: 'hint' }, 'Stylus mode, cursor mode and tile mode live under the eye button at the top of the editor.'),
       h('h3', {}, 'Data'),
       h('button', { class: 'btn btn-danger wide', onclick: async () => {
         if (!(await confirmDialog('Reset all data?', 'This deletes every sprite, custom palette and setting stored on this device. It cannot be undone.', 'Delete everything', true))) return;
@@ -56,6 +55,10 @@ export function openHowTo() {
       row('onion', 'Onion skin', 'Shows nearby frames faintly while you draw. Red = before, blue = after.'),
       row('play', 'Play', 'Plays the animation using each frame\'s duration. Tap the canvas or Stop to end.'),
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
+      row('eye', 'View & input', 'The eye button at the top: pixel grid, tile mode, reference image, stylus mode and cursor mode.'),
+      row('pencil', 'Stylus mode', 'The pen draws; one finger moves the canvas, two fingers zoom. Your hand can rest on the screen.'),
+      row('select', 'Cursor mode', 'Drag a finger anywhere to move the crosshair. Hold Draw to paint; slide the Draw button to paint while moving.'),
+      row('clock', 'Snapshots', 'Sprite menu → Snapshots: save a named version before big changes and restore it later.'),
       row('share', 'Export', 'Sprite menu (⋮) → Export: .aseprite for Aseprite, PNG, GIF, or a sprite sheet + JSON for your games.'),
       row('import', 'Open Aseprite files', 'New sprite → Open an .aseprite file.'),
       row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),

@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-28 · v0.3.0 · Phase 3 complete_
+_Last updated: 2026-11-28 · v0.4.0 · Phases 1-3 and 5 complete_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -23,6 +23,13 @@ _Last updated: 2026-11-28 · v0.3.0 · Phase 3 complete_
   grayscale, indexed; linked cels; groups flattened; tilemaps/reference layers
   skipped with warnings). `src/core/png.ts`, `gif.ts` (own LZW + median cut),
   `exports.ts` (file names, PNG/GIF/sheet+JSON in Aseprite's array format).
+- Input modes live in `view.ts`: stylus mode (pen draws, fingers pan, touches
+  ignored while a pen is down), cursor mode (trackpad-style crosshair + the
+  Draw button in `editorScreen.ts`), tile mode (3×3 render; `Editor.opts.wrap`
+  wraps plotting), reference image (drawn behind/over the pixels).
+- Reference images and snapshots are separate IndexedDB stores (DB v2);
+  snapshots hold `.aseprite` bytes. Reference images are never part of the
+  sprite, so they can't reach exports, Drive or GitHub.
 - `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).
