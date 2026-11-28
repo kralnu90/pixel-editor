@@ -56,7 +56,16 @@ the closest match.)
    `.../auth/drive.file` ("See, edit, create and delete only the specific
    Google Drive files you use with this app"). **Update → Save**.
    Don't add any other Drive scope.
-6. **Audience → Publishing status → Publish app → Confirm.** The status should
+6. **Branding** (Google now requires this before **Publish app** turns on):
+   - App home page: `https://kralnugames.com/pixel-labs/`
+   - Privacy policy: `https://kralnugames.com/pixel-labs/privacy/`
+   - Terms of service: `https://kralnugames.com/pixel-labs/terms/`
+   - Authorized domains → **Add domain**: `kralnugames.com`
+   - **Leave the logo empty** (a logo triggers Google's verification review).
+   - **Save.**
+   If Publish app still stays greyed out, carry on in **Testing** for now. Everything
+   works; you just reconnect every 7 days.
+7. **Audience → Publishing status → Publish app → Confirm.** The status should
    read **In production**.
    - This is what stops Google signing you out every 7 days (that only
      happens in "Testing").
@@ -138,7 +147,7 @@ see everything in that dedicated account), which needs a small app update.
 - **Used the wrong client ID:** the app needs the **Web** client ID, not the
   Android one.
 - **Signed out every week:** the consent screen is still in **Testing**.
-  Publish it (step 3.6).
+  Publish it (step 3.7).
 - **Sync says offline on hotspot:** it retries automatically on the next
   launch/resume/home screen. Only metadata (a few KB) is fetched unless a file
   actually changed.
