@@ -1,5 +1,14 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.6.1',
+    date: '2026-11-29',
+    items: [
+      'Hold a colour in the palette bar to remove it. It leaves an empty + slot in its place.',
+      'Tap a + slot to pick a new colour for it on the colour wheel.',
+      'New colours fill empty slots first. Palette → Colours → Close gaps tidies them away.',
+    ],
+  },
+  {
     version: '0.6.0',
     date: '2026-11-29',
     items: [

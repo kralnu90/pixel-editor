@@ -1,4 +1,4 @@
-import { RGBA, fromHex, toHex, rgba, red, green, blue } from './color';
+import { RGBA, fromHex, toHex, rgba, red, green, blue, isEmptySlot, EMPTY_SLOT } from './color';
 
 export interface Palette { name: string; colors: RGBA[]; builtIn?: boolean; }
 
@@ -65,10 +65,42 @@ export function parseGpl(text: string, fallbackName = 'Imported'): Palette {
 }
 
 export function serializeGpl(p: Palette): string {
-  const out = ['GIMP Palette', `Name: ${p.name}`, `Columns: ${Math.min(16, p.colors.length)}`, '#'];
+  const out = ['GIMP Palette', `Name: ${p.name}`, `Columns: ${Math.min(16, Math.max(1, p.colors.filter((c) => !isEmptySlot(c)).length))}`, '#'];
   for (const c of p.colors) {
+    if (isEmptySlot(c)) continue; // empty slots have no meaning in a .gpl
     const pad = (n: number) => String(n).padStart(3, ' ');
     out.push(`${pad(red(c))} ${pad(green(c))} ${pad(blue(c))}\t${toHex(c).slice(1)}`);
   }
   return out.join('\n') + '\n';
 }
+
+export const MAX_PALETTE = 256;
+
+/** The real colours in a palette (empty slots left out). */
+export const filledColors = (palette: RGBA[]) => palette.filter((c) => !isEmptySlot(c));
+
+/** Empty the slot at index i, keeping every other colour where it is. */
+export function emptySlot(palette: RGBA[], i: number): RGBA[] {
+  const out = palette.slice();
+  if (i >= 0 && i < out.length) out[i] = EMPTY_SLOT;
+  return out;
+}
+
+/** Add colours, filling empty slots first and then appending, up to 256.
+ *  Colours already in the palette (and repeats) are skipped. */
+export function addColors(palette: RGBA[], cols: RGBA[], max = MAX_PALETTE): { palette: RGBA[]; added: number; skipped: number } {
+  const out = palette.slice();
+  const fresh = cols.filter((c, i) => !isEmptySlot(c) && !out.includes(c) && cols.indexOf(c) === i);
+  let added = 0;
+  for (const c of fresh) {
+    const hole = out.findIndex(isEmptySlot);
+    if (hole >= 0) out[hole] = c;
+    else if (out.length < max) out.push(c);
+    else break;
+    added++;
+  }
+  return { palette: out, added, skipped: fresh.length - added };
+}
+
+/** Remove every empty slot, closing the gaps. */
+export const closeGaps = (palette: RGBA[]) => filledColors(palette);

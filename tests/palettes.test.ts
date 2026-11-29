@@ -34,3 +34,36 @@ describe('color', () => {
     expect(toHex(c)).toBe('#80007f');
   });
 });
+
+import { emptySlot, addColors, closeGaps, filledColors } from '../src/core/palettes';
+import { rgba as rgbaC, EMPTY_SLOT, isEmptySlot } from '../src/core/color';
+
+describe('empty palette slots', () => {
+  const A = rgbaC(255, 0, 0), B = rgbaC(0, 255, 0), C = rgbaC(0, 0, 255), D = rgbaC(9, 9, 9);
+
+  it('emptying a slot keeps the others in place', () => {
+    const p = emptySlot([A, B, C], 1);
+    expect(p).toEqual([A, EMPTY_SLOT, C]);
+    expect(isEmptySlot(p[1])).toBe(true);
+    expect(filledColors(p)).toEqual([A, C]);
+    expect(closeGaps(p)).toEqual([A, C]);
+  });
+
+  it('adding fills the first gap, then appends', () => {
+    const r = addColors([A, EMPTY_SLOT, C, EMPTY_SLOT], [D, B, rgbaC(1, 2, 3)]);
+    expect(r.palette).toEqual([A, D, C, B, rgbaC(1, 2, 3)]);
+    expect(r.added).toBe(3);
+  });
+
+  it('skips colours already there and stops at the limit', () => {
+    const r = addColors([A, B], [A, C, C, D], 3);
+    expect(r.palette).toEqual([A, B, C]);
+    expect(r.added).toBe(1);
+    expect(r.skipped).toBe(1);
+  });
+
+  it('never writes empty slots into a .gpl file', () => {
+    const text = serializeGpl({ name: 'Gaps', colors: [A, EMPTY_SLOT, C] });
+    expect(parseGpl(text).colors).toEqual([A, C]);
+  });
+});

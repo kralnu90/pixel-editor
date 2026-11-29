@@ -2,11 +2,12 @@ import { Editor, ToolId } from '../editor/editor';
 import { CanvasView } from '../editor/view';
 import { Sprite } from '../core/sprite';
 import { makeThumb } from './thumbs';
-import { toCss, toHex } from '../core/color';
+import { toCss, toHex, isEmptySlot } from '../core/color';
+import { emptySlot } from '../core/palettes';
 import { simpleCommand } from '../core/history';
 import { h, iconBtn, openPanel, toast, promptDialog, toggleRow, tileBtn, onLongPress, esc, confirmDialog } from './dom';
 import { icon, IconName } from './icons';
-import { openPalettePanel, pickColor } from './palettePanel';
+import { openPalettePanel, pickColor, setPalette } from './palettePanel';
 import { ProjectMeta, saveProject, newId } from '../app/storage';
 import { createReferenceController } from './referencePanel';
 import { openSnapshotsPanel } from './snapshotsPanel';
@@ -293,10 +294,32 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
   const renderPalette = () => {
     colorBtn.style.setProperty('--c', toCss(ed.color));
     colorBtn.title = toHex(ed.color);
-    swatches.replaceChildren(...ed.sprite.palette.map((c) => h('button', {
-      class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, 'aria-label': toHex(c),
-      onclick: () => ed.setColor(c),
-    })));
+    const sp = ed.sprite;
+    swatches.replaceChildren(...sp.palette.map((c, i) => {
+      if (isEmptySlot(c)) {
+        // Empty slot: tap to pick a colour for it.
+        return h('button', { class: 'swatch empty', 'aria-label': 'Empty slot – add a colour', html: icon('plus'), onclick: async () => {
+          blip('tap');
+          const n = await pickColor(ed.color, 'New colour', sp.palette);
+          if (n == null) return;
+          const cols = sp.palette.slice(); cols[i] = n;
+          setPalette(ed, cols, sp.paletteName);
+          ed.setColor(n);
+        } });
+      }
+      const b = h('button', {
+        class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, 'aria-label': toHex(c),
+        onclick: () => ed.setColor(c),
+      });
+      // Hold to remove the colour, leaving an empty slot in its place.
+      onLongPress(b, () => {
+        if (sp.palette.filter((x) => !isEmptySlot(x)).length <= 1) { toast('A palette needs at least one colour'); return; }
+        setPalette(ed, emptySlot(sp.palette, i), sp.paletteName);
+        blip('tap');
+        toast('Colour removed – tap + to add one, or undo', 2200);
+      });
+      return b;
+    }));
   };
 
   // ---------------------------------------------------------------- actions

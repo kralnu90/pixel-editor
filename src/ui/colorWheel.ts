@@ -92,7 +92,7 @@ export function colorWheel(opts: {
     markerPos = [];
     const seen = new Set<RGBA>();
     for (const c of next.markers ?? []) {
-      if (seen.has(c)) continue;
+      if (seen.has(c) || (c >>> 24) === 0) continue; // skip repeats and empty slots
       seen.add(c);
       const [hh, ss] = rgbToHsv(red(c), green(c), blue(c));
       const p = pos(hh, ss);

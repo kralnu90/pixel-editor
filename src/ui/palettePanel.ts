@@ -1,6 +1,6 @@
-import { RGBA, toHex, fromHex, toCss, rgbToHsv, hsvToRgb, red, green, blue, rgba, mixColors, colorRamp, MixMode } from '../core/color';
+import { RGBA, toHex, fromHex, toCss, rgbToHsv, hsvToRgb, red, green, blue, rgba, mixColors, colorRamp, MixMode, isEmptySlot } from '../core/color';
 import { colorWheel } from './colorWheel';
-import { PRESET_PALETTES, Palette, parseGpl, serializeGpl } from '../core/palettes';
+import { PRESET_PALETTES, Palette, parseGpl, serializeGpl, addColors, filledColors, closeGaps, MAX_PALETTE } from '../core/palettes';
 import { simpleCommand } from '../core/history';
 import { Editor } from '../editor/editor';
 import { h, openPanel, toast, promptDialog, confirmDialog, esc, onLongPress, toggleRow } from './dom';
@@ -98,21 +98,29 @@ export function openPalettePanel(ed: Editor) {
     /** Add colours to the sprite palette (skipping ones already in it) as one undo step. */
     const addToPalette = (cols: RGBA[]) => {
       const sp = ed.sprite;
-      const fresh = cols.filter((c, i) => !sp.palette.includes(c) && cols.indexOf(c) === i);
-      if (!fresh.length) { toast('Already in the palette'); return; }
-      const room = 256 - sp.palette.length;
-      if (room <= 0) { toast('A palette can hold up to 256 colours'); return; }
-      const add = fresh.slice(0, room);
-      setPalette(ed, [...sp.palette, ...add], sp.paletteName);
+      const r = addColors(sp.palette, cols);
+      if (!r.added && !r.skipped) { toast('Already in the palette'); return; }
+      if (!r.added) { toast(`A palette can hold up to ${MAX_PALETTE} colours`); return; }
+      setPalette(ed, r.palette, sp.paletteName);
       blip('ok');
-      toast(add.length === 1 ? 'Added to the palette' : `Added ${add.length} colours`);
-      if (add.length < fresh.length) toast(`Palette full: added ${add.length} of ${fresh.length}`, 2500);
+      if (r.skipped) toast(`Palette full: added ${r.added} of ${r.added + r.skipped}`, 2500);
+      else toast(r.added === 1 ? 'Added to the palette' : `Added ${r.added} colours`);
     };
 
     const renderColors = () => {
       const sp = ed.sprite;
       const grid = h('div', { class: 'swatch-grid big' });
       sp.palette.forEach((c, i) => {
+        if (isEmptySlot(c)) {
+          grid.append(h('button', { class: 'swatch empty', 'aria-label': 'Empty slot – add a colour', html: icon('plus'), onclick: async () => {
+            const n = await pickColor(ed.color, 'New colour', sp.palette);
+            if (n == null) return;
+            const cols = sp.palette.slice(); cols[i] = n;
+            setPalette(ed, cols, sp.paletteName);
+            ed.setColor(n); render();
+          } }));
+          return;
+        }
         const sw = h('button', {
           class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
           onclick: () => { ed.setColor(c); render(); },
@@ -128,23 +136,28 @@ export function openPalettePanel(ed: Editor) {
         grid.append(sw);
       });
       content.replaceChildren(
-        h('p', { class: 'hint' }, `${esc(sp.paletteName)} · ${sp.palette.length} colours. Tap to use, long-press to edit.`),
+        h('p', { class: 'hint' }, `${esc(sp.paletteName)} · ${filledColors(sp.palette).length} colours. Tap to use, long-press to edit. Tap + to fill an empty slot.`),
         grid,
         h('div', { class: 'tile-row' },
           h('button', { class: 'tile', html: `${icon('plus')}<span>Add colour</span>`, onclick: async () => {
-            if (sp.palette.length >= 256) { toast('A palette can hold up to 256 colours'); return; }
+            if (!sp.palette.some(isEmptySlot) && sp.palette.length >= MAX_PALETTE) { toast(`A palette can hold up to ${MAX_PALETTE} colours`); return; }
             const n = await pickColor(ed.color, 'New colour', sp.palette);
             if (n == null) return;
-            setPalette(ed, [...sp.palette, n], sp.paletteName);
+            const r = addColors(sp.palette, [n]);
+            if (r.added) setPalette(ed, r.palette, sp.paletteName);
             ed.setColor(n); render();
           } }),
           h('button', { class: 'tile', html: `${icon('trash')}<span>Remove current</span>`, onclick: () => {
             const i = sp.palette.indexOf(ed.color);
             if (i < 0) { toast('The current colour is not in the palette'); return; }
-            if (sp.palette.length <= 1) return;
+            if (filledColors(sp.palette).length <= 1) return;
             setPalette(ed, sp.palette.filter((_, j) => j !== i), sp.paletteName);
             render();
           } }),
+          ...(sp.palette.some(isEmptySlot) ? [h('button', { class: 'tile', html: `${icon('check')}<span>Close gaps</span>`, onclick: () => {
+            setPalette(ed, closeGaps(sp.palette), sp.paletteName);
+            toast('Empty slots removed'); render();
+          } })] : []),
         ),
       );
     };
@@ -190,7 +203,7 @@ export function openPalettePanel(ed: Editor) {
     const renderMix = () => {
       const sp = ed.sprite;
       if (mix.a == null) mix.a = ed.color;
-      if (mix.b == null) mix.b = sp.palette.find((c) => c !== mix.a) ?? rgba(255, 255, 255);
+      if (mix.b == null) mix.b = filledColors(sp.palette).find((c) => c !== mix.a) ?? rgba(255, 255, 255);
       const slot = (k: 'a' | 'b', label: string) => {
         const c = mix[k]!;
         const el = h('button', { class: `mix-slot ${mix.active === k ? 'on' : ''}`, onclick: () => { mix.active = k; blip('tap'); renderMix(); } },
@@ -217,7 +230,7 @@ export function openPalettePanel(ed: Editor) {
 
       const ramp = colorRamp(mix.a!, mix.b!, mix.steps, mix.mode);
       const stepBtn = (d: number, label: string) => h('button', { class: 'btn btn-small', onclick: () => { mix.steps = Math.max(3, Math.min(12, mix.steps + d)); renderMix(); } }, label);
-      const grid = h('div', { class: 'swatch-grid' }, ...sp.palette.map((c) => h('button', {
+      const grid = h('div', { class: 'swatch-grid' }, ...filledColors(sp.palette).map((c) => h('button', {
         class: `swatch ${c === mix[mix.active] ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
         onclick: () => { mix[mix.active] = c; mix.active = mix.active === 'a' ? 'b' : 'a'; renderMix(); },
       })));
@@ -249,14 +262,14 @@ export function openPalettePanel(ed: Editor) {
 
     const paletteCard = (p: Palette, actions: HTMLElement[]) => h('div', { class: 'pal-card' },
       h('div', { class: 'pal-strip' }, ...p.colors.slice(0, 32).map((c) => h('i', { style: { background: toCss(c) } }))),
-      h('div', { class: 'pal-meta' }, h('b', {}, p.name), h('small', {}, `${p.colors.length} colours`)),
+      h('div', { class: 'pal-meta' }, h('b', {}, p.name), h('small', {}, `${filledColors(p.colors).length} colours`)),
       h('div', { class: 'pal-actions' }, ...actions));
 
     const renderPalettes = () => {
       const load = (p: Palette) => h('button', { class: 'btn btn-small btn-primary', onclick: async () => {
         if (!(await confirmDialog('Load palette?', `Replace this sprite's palette with "${p.name}"? Pixels keep their colours. You can undo this.`, 'Load'))) return;
         setPalette(ed, p.colors, p.name);
-        ed.setColor(p.colors[Math.min(1, p.colors.length - 1)]);
+        { const f = filledColors(p.colors); if (f.length) ed.setColor(f[Math.min(1, f.length - 1)]); }
         toast(`Loaded ${p.name}`); render();
       } }, 'Load');
       const customs = customPalettes();

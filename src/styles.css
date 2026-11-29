@@ -347,3 +347,5 @@ h1, h2, h3 { margin: 0; }
 .stepper .btn-small:last-child { width: auto; font-size: 14px; margin-left: auto; }
 .stepper { flex-wrap: wrap; }
 .stepper b.num { display: inline-flex; align-items: center; justify-content: center; width: 56px; }
+.swatch.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
+.swatch.empty .ico { width: 16px; height: 16px; }

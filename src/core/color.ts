@@ -6,6 +6,12 @@ export type RGBA = number;
 
 export const TRANSPARENT: RGBA = 0;
 
+/** A palette slot holding a fully transparent value is an empty slot: it shows
+ *  as a "+" square and is filled by picking a colour. (A transparent swatch
+ *  can't be drawn with anyway; the eraser does that.) */
+export const EMPTY_SLOT: RGBA = 0;
+export const isEmptySlot = (c: RGBA) => (c >>> 24) === 0;
+
 export function rgba(r: number, g: number, b: number, a = 255): RGBA {
   return ((a & 255) << 24 | (b & 255) << 16 | (g & 255) << 8 | (r & 255)) >>> 0;
 }

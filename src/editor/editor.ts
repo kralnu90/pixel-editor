@@ -55,7 +55,8 @@ export class Editor {
   constructor(public sprite: Sprite) {
     this.layerId = sprite.layers[sprite.layers.length - 1].id;
     this.frameId = sprite.frames[0].id;
-    this.color = sprite.palette[Math.min(1, sprite.palette.length - 1)] ?? 0xff000000;
+    const filled = sprite.palette.filter((c) => (c >>> 24) !== 0);
+    this.color = filled[Math.min(1, filled.length - 1)] ?? 0xff000000;
     this.history.onChange = () => this.emit('history');
   }
 

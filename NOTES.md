@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-29 · v0.6.0 · All six phases done and confirmed on real devices; colour wheel + mixing added_
+_Last updated: 2026-11-29 · v0.6.1 · All six phases done and confirmed on real devices; colour wheel + mixing added_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -45,6 +45,10 @@ _Last updated: 2026-11-29 · v0.6.0 · All six phases done and confirmed on real
   'smooth' = OKLab, 'rgb' = plain). `src/ui/colorWheel.ts` is the shared
   hue/saturation wheel (palette dots, tap a dot, drag to pick). Used by the
   colour picker and the Palette panel's Wheel and Mix tabs (`palettePanel.ts`).
+- Empty palette slots: a fully transparent palette entry (`EMPTY_SLOT`, alpha 0)
+  is an empty "+" slot. Helpers in `src/core/palettes.ts` (`emptySlot`,
+  `addColors` fills gaps first, `closeGaps`, `filledColors`); `.gpl` export
+  skips them; the wheel and Mix tab ignore them.
 - `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).
