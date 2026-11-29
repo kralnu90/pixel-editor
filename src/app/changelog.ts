@@ -1,5 +1,13 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.6.2',
+    date: '2026-11-29',
+    items: [
+      'Fixed: picking a tool from a tool menu (like Fill → Eyedropper) now closes the menu straight away, so your first tap on the canvas draws.',
+      'Fixed: the tool menu no longer jumps to the top-left corner of the screen.',
+    ],
+  },
+  {
     version: '0.6.1',
     date: '2026-11-29',
     items: [
