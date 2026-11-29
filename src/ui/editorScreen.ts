@@ -230,6 +230,9 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
 
   const placePopover = (pop: HTMLElement, anchor: HTMLElement) => {
     closePopover();
+    // The toolbar re-renders when the tool changes; never anchor to a button
+    // that has been replaced (it would measure as 0,0 and land top-left).
+    if (!anchor.isConnected) return;
     popover = pop;
     document.body.appendChild(pop);
     const a = anchor.getBoundingClientRect(), r = pop.getBoundingClientRect();
@@ -260,7 +263,7 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
     const toolsRow = h('div', { class: 'pop-tools' }, ...g.tools.map((t) => h('button', {
       class: `pop-tool ${ed.tool === t ? 'on' : ''}`,
       html: `${icon(TOOL_INFO[t].icon)}<span>${TOOL_INFO[t].name}</span>`,
-      onclick: () => { blip('tap'); ed.setTool(t); openGroupPopover(g, anchor); },
+      onclick: () => { blip('tap'); closePopover(); ed.setTool(t); },
     })));
     if (g.tools.length > 1) pop.append(toolsRow);
     if (g.id === 'draw') {
