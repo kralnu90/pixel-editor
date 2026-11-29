@@ -1,5 +1,16 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.6.0',
+    date: '2026-11-29',
+    items: [
+      'Colour wheel: see your whole palette on a wheel, tap a dot to use it, or drag to find a new colour.',
+      'The colour picker now has a wheel too, with your palette colours shown as dots.',
+      'Colour mixing: blend two colours, then use the result or add it to the palette.',
+      'Ramps: make 3–12 even steps between two colours for shading, and add them all at once.',
+      'Smooth mixing keeps blends bright instead of muddy (you can switch to plain RGB).',
+    ],
+  },
+  {
     version: '0.5.0',
     date: '2026-11-28',
     items: [

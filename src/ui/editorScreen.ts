@@ -94,7 +94,7 @@ export function openEditor(root: HTMLElement, meta: ProjectMeta, sprite: Sprite,
 
   const colorBtn = h('button', { class: 'cur-color', 'aria-label': 'Palette', onclick: () => { blip('tap'); openPalettePanel(ed); } });
   onLongPress(colorBtn, async () => {
-    const c = await pickColor(ed.color, 'Current colour');
+    const c = await pickColor(ed.color, 'Current colour', ed.sprite.palette);
     if (c != null) ed.setColor(c);
   });
   const swatches = h('div', { class: 'swatches' });
