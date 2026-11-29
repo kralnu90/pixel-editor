@@ -8,6 +8,8 @@ import { checkForUpdate } from '../app/update';
 import { VERSION, RELEASES_URL } from '../app/version';
 import { CHANGELOG } from '../app/changelog';
 import { blip } from '../app/sound';
+import { openGithubSetup, tokenStatusText } from './githubSetup';
+import { openDrivePanel, driveStatusText } from './drivePanel';
 
 export function openSettingsPanel(onChange: () => void = () => {}) {
   openPanel('Settings', (body) => {
@@ -24,8 +26,12 @@ export function openSettingsPanel(onChange: () => void = () => {}) {
       toggleRow('Pixel grid', s.showGrid, (v) => { saveSettings({ showGrid: v }); onChange(); }, 'Shown when zoomed in'),
       toggleRow('Pixel-perfect pencil', s.pixelPerfect, (v) => { saveSettings({ pixelPerfect: v }); onChange(); }, 'Default for new strokes'),
       toggleRow('Left-handed layout', s.leftHanded, (v) => { saveSettings({ leftHanded: v }); onChange(); }, 'Tools on the right in landscape'),
-      h('h3', {}, 'Coming in later builds'),
-      h('p', { class: 'hint' }, 'Stylus mode and cursor mode (phase 5), Google Drive (phase 4) and GitHub publishing (phase 6).'),
+      h('p', { class: 'hint' }, 'Stylus mode, cursor mode and tile mode live under the eye button at the top of the editor.'),
+      h('h3', {}, 'Sync & publishing'),
+      h('button', { class: 'export-row', onclick: () => openDrivePanel() }, h('span', { html: icon('import') }),
+        h('span', { class: 'export-meta' }, h('b', {}, 'Google Drive'), h('small', {}, driveStatusText()))),
+      h('button', { class: 'export-row', onclick: () => openGithubSetup() }, h('span', { html: icon('star') }),
+        h('span', { class: 'export-meta' }, h('b', {}, 'GitHub publishing'), h('small', {}, tokenStatusText()))),
       h('h3', {}, 'Data'),
       h('button', { class: 'btn btn-danger wide', onclick: async () => {
         if (!(await confirmDialog('Reset all data?', 'This deletes every sprite, custom palette and setting stored on this device. It cannot be undone.', 'Delete everything', true))) return;
@@ -51,7 +57,19 @@ export function openHowTo() {
       row('tiles', 'Tool groups', 'Tap a tool to use it. Tap it again (or long-press) for related tools and options.'),
       row('mirror', 'Mirror', 'Draw on both sides at once. The pink dashed line shows the mirror axis.'),
       row('select', 'Select & move', 'Drag to select, then drag inside the box to move the pixels. Tap outside to deselect.'),
+      row('layers', 'Layers', 'Tap the layer button on the timeline to add, hide, reorder, rename or fade layers.'),
+      row('filmAdd', 'Frames', 'Tap + on the timeline to add a frame. Tap the current frame again for duplicate, duration, delete and move.'),
+      row('onion', 'Onion skin', 'Shows nearby frames faintly while you draw. Red = before, blue = after.'),
+      row('play', 'Play', 'Plays the animation using each frame\'s duration. Tap the canvas or Stop to end.'),
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
+      row('eye', 'View & input', 'The eye button at the top: pixel grid, tile mode, reference image, stylus mode and cursor mode.'),
+      row('pencil', 'Stylus mode', 'The pen draws; one finger moves the canvas, two fingers zoom. Your hand can rest on the screen.'),
+      row('select', 'Cursor mode', 'Drag a finger anywhere to move the crosshair. Hold Draw to paint; slide the Draw button to paint while moving.'),
+      row('clock', 'Snapshots', 'Sprite menu → Snapshots: save a named version before big changes and restore it later.'),
+      row('import', 'Google Drive', 'Settings → Google Drive. Sprites always save on the device first, then sync with Pixel Projects on Drive when online. Edits on two devices keep both copies.'),
+      row('star', 'Publish', 'Sprite menu → Publish: pushes the sheet/PNG/JSON (and optionally the .aseprite) to your GitHub asset repo in one commit. Works offline: it sends when you\'re back online.'),
+      row('share', 'Export', 'Sprite menu (⋮) → Export: .aseprite for Aseprite, PNG, GIF, or a sprite sheet + JSON for your games.'),
+      row('import', 'Open Aseprite files', 'New sprite → Open an .aseprite file.'),
       row('check', 'Saving', 'Your sprite saves automatically on this device as you draw.'),
     );
   });
@@ -78,7 +96,10 @@ export function openCredits() {
         h('li', {}, 'Game Boy – four classic green tones in the style of the original handheld.')),
       h('h3', {}, 'Open-source software'),
       h('ul', { class: 'changes' },
-        h('li', {}, 'Capacitor (MIT licence) – Ionic.')),
+        h('li', {}, 'Capacitor (MIT licence) – Ionic.'),
+        h('li', {}, 'fflate (MIT licence) – compression for .aseprite and PNG files.'),
+        h('li', {}, 'capacitor-secure-storage by Aparajita Fishman (MIT licence) – encrypted token storage.'),
+        h('li', {}, 'Capgo Social Login (MPL-2.0 licence) – Google sign-in for Drive.')),
       h('p', { class: 'hint' }, 'All icons, artwork and code in this app are original. Aseprite is a separate product by Igara Studio; this app only reads and writes its public file format.'),
     );
   });

@@ -10,8 +10,13 @@ import { customPalettes } from './palettePanel';
 import { openSettingsPanel, openMorePanel } from './menus';
 import { makeThumb } from './editorScreen';
 import { VERSION, RELEASES_URL } from '../app/version';
-import { openExternal } from '../app/platform';
+import { openExternal, pickFile } from '../app/platform';
+import { readAseprite, AseError } from '../core/aseprite';
 import { blip } from '../app/sound';
+import { tokenDaysLeft, githubConfig } from '../app/githubConfig';
+import { openGithubSetup } from './githubSetup';
+import { driveConfig, syncNow, noteProjectDeleted, onSyncStatus } from '../app/sync/service';
+import { openDrivePanel, driveStatusText } from './drivePanel';
 
 interface Template { id: string; name: string; w: number; h: number; grid: TileGrid | null; note: string; }
 
@@ -41,9 +46,17 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
       h('button', { class: 'btn btn-small btn-primary', onclick: () => openExternal(RELEASES_URL) }, 'Update'))
     : null;
 
+  const days = githubConfig().hasToken ? tokenDaysLeft() : null;
+  const tokenBanner = days != null && days < 14
+    ? h('div', { class: 'update-banner warn' }, h('span', {}, days < 0 ? 'Your GitHub token has expired' : `Your GitHub token expires in ${days} day${days === 1 ? '' : 's'}`),
+      h('button', { class: 'btn btn-small btn-primary', onclick: () => openGithubSetup(() => renderHome(root, open, updateVersion)) }, 'Renew'))
+    : null;
+
   root.replaceChildren(h('div', { class: 'home' },
     banner,
+    tokenBanner,
     h('header', { class: 'home-head', html: `${markSvg(56)}<div><h1>Kralnu Pixel Labs</h1><small>Pixel art studio</small></div>` }),
+    syncLine(() => renderHome(root, open, updateVersion)),
     primary,
     h('div', { class: 'tile-row home-tiles' },
       last ? tileBtn('plus', 'New sprite', newBtn) : null,
@@ -53,6 +66,20 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
     grid,
     h('div', { class: 'version-tag' }, `v${VERSION}`),
   ));
+}
+
+let offSync: (() => void) | null = null;
+
+/** "Synced 2 min ago · Sync now" line; tapping it opens Drive settings. */
+function syncLine(refresh: () => void): HTMLElement {
+  const cfg = driveConfig();
+  const text = h('span', {}, cfg.connected ? driveStatusText() : 'Google Drive: not connected');
+  const btn = cfg.connected
+    ? h('button', { class: 'btn btn-small', onclick: async (e: Event) => { e.stopPropagation(); await syncNow(); refresh(); } }, 'Sync now')
+    : h('button', { class: 'btn btn-small', onclick: (e: Event) => { e.stopPropagation(); openDrivePanel(refresh); } }, 'Set up');
+  offSync?.();
+  offSync = onSyncStatus((s) => { text.textContent = s.message; btn.toggleAttribute('disabled', s.busy); if (!s.busy) setTimeout(refresh, 600); });
+  return h('div', { class: 'sync-line', onclick: () => openDrivePanel(refresh) }, text, btn);
 }
 
 function projectCard(p: ProjectMeta, open: (id: string) => void, refresh: () => void) {
@@ -87,12 +114,40 @@ function openProjectMenu(p: ProjectMeta, refresh: () => void) {
       }),
       tileBtn('trash', 'Delete', async () => {
         if (!(await confirmDialog('Delete sprite?', `Delete "${p.name}" from this device? This cannot be undone.`, 'Delete', true))) return;
+        noteProjectDeleted(p.id);
         await deleteProject(p.id);
         if (settings().lastProjectId === p.id) saveSettings({ lastProjectId: null });
         panel.close(); refresh();
       }),
     ));
   });
+}
+
+async function importAsepriteFile(onCreated: (id: string) => void): Promise<boolean> {
+  const f = await pickFile('');
+  if (!f) return false;
+  try {
+    const bytes = new Uint8Array(await f.arrayBuffer());
+    const name = f.name.replace(/\.(aseprite|ase)$/i, '') || 'Imported';
+    const { sprite, warnings } = readAseprite(bytes, name);
+    const now = Date.now();
+    const meta: ProjectMeta = { id: newId(), name, width: sprite.width, height: sprite.height, frames: sprite.frames.length, createdAt: now, updatedAt: now, thumb: makeThumb(sprite, sprite.frames[0].id) };
+    await saveProject(meta, sprite);
+    blip('ok');
+    onCreated(meta.id);
+    if (warnings.length) {
+      setTimeout(() => openPanel('Imported with changes', (body, p) => {
+        body.append(h('p', {}, `"${name}" opened, but a few things were simplified:`),
+          h('ul', { class: 'changes' }, ...warnings.map((w) => h('li', {}, w))),
+          h('div', { class: 'row-btns' }, h('button', { class: 'btn btn-primary', onclick: () => p.close() }, 'OK')));
+      }), 300);
+    } else toast(`Opened ${f.name}`);
+    return true;
+  } catch (e) {
+    blip('error');
+    toast(e instanceof AseError ? e.message : 'Could not read that file. Is it an .aseprite file?', 3500);
+    return false;
+  }
 }
 
 function openNewSprite(onCreated: (id: string) => void) {
@@ -140,6 +195,10 @@ function openNewSprite(onCreated: (id: string) => void) {
     };
 
     body.append(
+      h('button', { class: 'export-row', onclick: async () => {
+        blip('tap');
+        if (await importAsepriteFile((id) => { panel.close(); onCreated(id); })) panel.close();
+      } }, h('span', { html: icon('import') }), h('span', { class: 'export-meta' }, h('b', {}, 'Open an .aseprite file'), h('small', {}, '.aseprite or .ase, up to 256×256'))),
       h('label', { class: 'field' }, h('span', {}, 'Name'), nameIn),
       h('h3', {}, 'Size'), tplRow, custom,
       h('h3', {}, 'Palette'), palRow,

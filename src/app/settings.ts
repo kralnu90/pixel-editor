@@ -8,6 +8,13 @@ export interface Settings {
   leftHanded: boolean;
   lastProjectId: string | null;
   seenHelp: boolean;
+  onion: { enabled: boolean; prev: number; next: number; opacity: number; tint: boolean };
+  timelineOpen: boolean;
+  exportScale: number;
+  sheetLayout: 'row' | 'grid';
+  stylusMode: boolean;
+  cursorMode: boolean;
+  stylusOffered: boolean;
 }
 
 const KEY = 'kpl.settings.v1';
@@ -20,6 +27,13 @@ const DEFAULTS: Settings = {
   leftHanded: false,
   lastProjectId: null,
   seenHelp: false,
+  onion: { enabled: false, prev: 1, next: 1, opacity: 0.35, tint: true },
+  timelineOpen: true,
+  exportScale: 1,
+  sheetLayout: 'row',
+  stylusMode: false,
+  cursorMode: false,
+  stylusOffered: false,
 };
 
 let cache: Settings | null = null;

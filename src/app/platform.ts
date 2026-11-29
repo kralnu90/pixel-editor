@@ -34,12 +34,31 @@ export async function shareFile(name: string, data: Uint8Array | string, mime: s
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 
-/** Let the user pick a file. Resolves null if cancelled. */
+/** Share several files in one go (e.g. a sprite sheet and its JSON). */
+export async function shareFiles(files: { name: string; data: Uint8Array; mime: string }[], title: string): Promise<void> {
+  if (files.length === 1) return shareFile(files[0].name, files[0].data, files[0].mime, title);
+  if (isNative()) {
+    const uris: string[] = [];
+    for (const f of files) {
+      const res = await Filesystem.writeFile({ path: `share/${f.name}`, data: toBase64(f.data), directory: Directory.Cache, recursive: true });
+      uris.push(res.uri);
+    }
+    await Share.share({ title, files: uris, dialogTitle: title });
+    return;
+  }
+  for (const f of files) await shareFile(f.name, f.data, f.mime, title);
+}
+
+/**
+ * Let the user pick a file. Resolves null if cancelled.
+ * Pass '' to allow any file: Android's picker greys out files whose type it
+ * doesn't recognise (e.g. .aseprite, .gpl), so we check the contents instead.
+ */
 export function pickFile(accept: string): Promise<File | null> {
   return new Promise((resolve) => {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = accept;
+    if (accept) input.accept = accept;
     input.style.display = 'none';
     let done = false;
     input.onchange = () => { done = true; resolve(input.files?.[0] ?? null); input.remove(); };

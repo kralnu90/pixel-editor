@@ -8,6 +8,8 @@ import { loadProject, requestPersistence } from './app/storage';
 import { saveSettings } from './app/settings';
 import { checkForUpdate } from './app/update';
 import { isNative } from './app/platform';
+import { startPublishQueue, onQueueMessage, processQueue } from './app/publishQueue';
+import { syncNow, setOpenProject } from './app/sync/service';
 
 const root = document.getElementById('app')!;
 let editor: EditorScreen | null = null;
@@ -15,7 +17,10 @@ let updateVersion: string | null = null;
 
 async function goHome() {
   if (editor) { const e = editor; editor = null; await e.destroy(); }
+  setOpenProject(null);
   await renderHome(root, openProject, updateVersion);
+  // Push what was just edited, pull anything new.
+  syncNow().then((r) => { if (r && !editor) renderHome(root, openProject, updateVersion); });
 }
 
 async function openProject(id: string) {
@@ -23,7 +28,8 @@ async function openProject(id: string) {
   if (!rec) { toast('Could not open that sprite'); return goHome(); }
   saveSettings({ lastProjectId: id });
   if (editor) await editor.destroy();
-  editor = openEditor(root, rec.meta, rec.sprite, goHome);
+  setOpenProject(id);
+  editor = openEditor(root, rec.meta, rec.sprite, goHome, openProject);
 }
 
 function splash(): Promise<void> {
@@ -38,6 +44,9 @@ async function boot() {
   await Promise.all([splash(), renderHome(root, openProject, null)]);
 
   checkForUpdate().then((v) => { if (v) { updateVersion = v; if (!editor) renderHome(root, openProject, v); } });
+  onQueueMessage((m) => toast(m, 3500));
+  startPublishQueue();
+  syncNow().then((r) => { if (r && !editor) renderHome(root, openProject, updateVersion); });
 
   if (isNative()) {
     CapApp.addListener('backButton', () => {
@@ -47,6 +56,8 @@ async function boot() {
       CapApp.exitApp();
     });
     CapApp.addListener('resume', () => {
+      processQueue();
+      syncNow().then((r) => { if (r && !editor) renderHome(root, openProject, updateVersion); });
       checkForUpdate().then((v) => { if (v && v !== updateVersion) { updateVersion = v; if (!editor) renderHome(root, openProject, v); } });
     });
   }

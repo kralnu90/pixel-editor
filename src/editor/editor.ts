@@ -1,5 +1,5 @@
 import { RGBA, TRANSPARENT } from '../core/color';
-import { Sprite, getCel, compositeFrame, celKey } from '../core/sprite';
+import { Sprite, Layer, Frame, getCel, peekCel, compositeFrame, celKey } from '../core/sprite';
 import { History, Command, pixelDiffCommand, simpleCommand } from '../core/history';
 import { line, rect, ellipse, floodFill, PixelPerfectTracker, Pt } from '../core/raster';
 
@@ -8,6 +8,8 @@ export type ToolId = 'pencil' | 'eraser' | 'line' | 'rect' | 'ellipse' | 'fill' 
 export interface Rect { x: number; y: number; w: number; h: number; }
 
 interface Floating { buf: Uint32Array; w: number; h: number; x: number; y: number; base: Uint32Array; }
+
+interface DocState { layers: Layer[]; frames: Frame[]; cels: Map<string, Uint32Array>; layerId: number; frameId: number; }
 
 interface Stroke {
   tool: ToolId;
@@ -28,6 +30,8 @@ export interface ToolOptions {
   filled: boolean;
   mirrorX: boolean;
   mirrorY: boolean;
+  /** Tile mode: drawing past an edge continues on the opposite side. */
+  wrap: boolean;
 }
 
 /**
@@ -40,7 +44,7 @@ export class Editor {
   frameId: number;
   color: RGBA;
   tool: ToolId = 'pencil';
-  opts: ToolOptions = { pixelPerfect: true, filled: false, mirrorX: false, mirrorY: false };
+  opts: ToolOptions = { pixelPerfect: true, filled: false, mirrorX: false, mirrorY: false, wrap: false };
   selection: Rect | null = null;
   private floating: Floating | null = null;
   private stroke: Stroke | null = null;
@@ -57,7 +61,7 @@ export class Editor {
 
   on(fn: (what: string) => void) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   emit(what: string) {
-    if (what === 'pixels' || what === 'doc' || what === 'history') this.revision++;
+    if (what === 'pixels' || what === 'doc' || what === 'history' || what === 'frame' || what === 'layer') this.revision++;
     for (const fn of this.listeners) fn(what);
   }
 
@@ -65,6 +69,14 @@ export class Editor {
   get h() { return this.sprite.height; }
   get activeCel() { return getCel(this.sprite, this.layerId, this.frameId); }
   get isStroking() { return !!this.stroke; }
+  get layer(): Layer { return this.sprite.layers.find((l) => l.id === this.layerId)!; }
+  get frameIndex() { return this.sprite.frames.findIndex((f) => f.id === this.frameId); }
+  get frame(): Frame { return this.sprite.frames[this.frameIndex]; }
+
+  /** True if the current tool would change pixels on a hidden layer. */
+  get blockedByHiddenLayer() {
+    return !this.layer.visible && this.tool !== 'picker' && this.tool !== 'select';
+  }
 
   setTool(t: ToolId) {
     if (t !== 'select') this.anchor();
@@ -76,8 +88,15 @@ export class Editor {
 
   // ---------------------------------------------------------------- strokes
 
+  /** Wrap a point onto the canvas in tile mode. */
+  private wrapPt(p: Pt): Pt {
+    if (!this.opts.wrap) return p;
+    return { x: ((p.x % this.w) + this.w) % this.w, y: ((p.y % this.h) + this.h) % this.h };
+  }
+
   begin(p: Pt) {
     if (this.stroke) this.cancel();
+    if (this.tool === 'fill' || this.tool === 'picker' || this.tool === 'select') p = this.wrapPt(p);
     const cel = this.activeCel;
     if (this.tool !== 'select') this.anchor();
     const s: Stroke = {
@@ -115,6 +134,7 @@ export class Editor {
   }
 
   move(p: Pt) {
+    if (this.tool === 'picker' || this.tool === 'select') p = this.wrapPt(p);
     const s = this.stroke;
     if (!s || (p.x === s.last.x && p.y === s.last.y)) return;
     switch (s.tool) {
@@ -198,14 +218,16 @@ export class Editor {
   }
 
   private plot(cel: Uint32Array, x: number, y: number, c: RGBA) {
-    for (const q of this.mirrorPoints(x, y)) {
+    for (let q of this.mirrorPoints(x, y)) {
+      q = this.wrapPt(q);
       if (q.x < 0 || q.y < 0 || q.x >= this.w || q.y >= this.h || !this.inSel(q.x, q.y)) continue;
       cel[q.y * this.w + q.x] = c;
     }
   }
 
   private unplot(s: Stroke, x: number, y: number) {
-    for (const q of this.mirrorPoints(x, y)) {
+    for (let q of this.mirrorPoints(x, y)) {
+      q = this.wrapPt(q);
       if (q.x < 0 || q.y < 0 || q.x >= this.w || q.y >= this.h) continue;
       const i = q.y * this.w + q.x;
       s.cel[i] = s.snapshot[i];
@@ -373,6 +395,184 @@ export class Editor {
     const cmd = pixelDiffCommand('Flip', () => this.celByKey(key), before, cel.slice());
     if (cmd) this.history.push(cmd);
     this.emit('pixels');
+  }
+
+  // ------------------------------------------------------------- layers & frames
+
+  setLayer(id: number) {
+    if (id === this.layerId || !this.sprite.layers.some((l) => l.id === id)) return;
+    if (this.stroke) this.cancel();
+    this.anchor();
+    this.layerId = id;
+    this.emit('layer');
+  }
+
+  setFrame(id: number) {
+    if (id === this.frameId || !this.sprite.frames.some((f) => f.id === id)) return;
+    if (this.stroke) this.cancel();
+    this.anchor();
+    this.frameId = id;
+    this.emit('frame');
+  }
+
+  private snapshotDoc(): DocState {
+    const sp = this.sprite;
+    return {
+      layers: sp.layers.map((l) => ({ ...l })),
+      frames: sp.frames.map((f) => ({ ...f })),
+      cels: new Map(sp.cels), // pixel arrays are shared; pixel commands mutate them in order
+      layerId: this.layerId,
+      frameId: this.frameId,
+    };
+  }
+
+  private restoreDoc(d: DocState) {
+    const sp = this.sprite;
+    // Visibility is not part of undo, so keep the current eye state of layers that still exist.
+    const vis = new Map(sp.layers.map((l) => [l.id, l.visible]));
+    sp.layers = d.layers.map((l) => ({ ...l, visible: vis.get(l.id) ?? l.visible }));
+    sp.frames = d.frames.map((f) => ({ ...f }));
+    sp.cels = new Map(d.cels);
+    this.layerId = d.layerId;
+    this.frameId = d.frameId;
+    this.floating = null;
+    this.emit('doc');
+  }
+
+  /** Run a structural change (layers/frames) as one undoable step. */
+  private structural(label: string, mutate: () => void) {
+    if (this.stroke) this.cancel();
+    this.anchor();
+    const before = this.snapshotDoc();
+    mutate();
+    const after = this.snapshotDoc();
+    const bytes = 128 + (after.layers.length + after.frames.length) * 64 + after.cels.size * 48;
+    this.history.push({ label, bytes, undo: () => this.restoreDoc(before), redo: () => this.restoreDoc(after) });
+    this.emit('doc');
+  }
+
+  private nextLayerName() {
+    const used = new Set(this.sprite.layers.map((l) => l.name));
+    let n = this.sprite.layers.length + 1;
+    while (used.has(`Layer ${n}`)) n++;
+    return `Layer ${n}`;
+  }
+
+  /** Add an empty layer above the current one. */
+  addLayer() {
+    this.structural('Add layer', () => {
+      const sp = this.sprite;
+      const l: Layer = { id: sp.nextId++, name: this.nextLayerName(), visible: true, opacity: 255 };
+      sp.layers.splice(sp.layers.findIndex((x) => x.id === this.layerId) + 1, 0, l);
+      this.layerId = l.id;
+    });
+  }
+
+  duplicateLayer() {
+    this.structural('Duplicate layer', () => {
+      const sp = this.sprite, src = this.layer;
+      const l: Layer = { ...src, id: sp.nextId++, name: `${src.name} copy` };
+      for (const f of sp.frames) {
+        const c = peekCel(sp, src.id, f.id);
+        if (c) sp.cels.set(celKey(l.id, f.id), c.slice());
+      }
+      sp.layers.splice(sp.layers.indexOf(src) + 1, 0, l);
+      this.layerId = l.id;
+    });
+  }
+
+  deleteLayer(): boolean {
+    const sp = this.sprite;
+    if (sp.layers.length <= 1) return false;
+    this.structural('Delete layer', () => {
+      const i = sp.layers.findIndex((l) => l.id === this.layerId);
+      const [gone] = sp.layers.splice(i, 1);
+      for (const f of sp.frames) sp.cels.delete(celKey(gone.id, f.id));
+      this.layerId = sp.layers[Math.max(0, i - 1)].id;
+    });
+    return true;
+  }
+
+  /** dir +1 = up (towards the top of the stack), -1 = down. */
+  moveLayer(dir: 1 | -1): boolean {
+    const sp = this.sprite, i = sp.layers.findIndex((l) => l.id === this.layerId), j = i + dir;
+    if (j < 0 || j >= sp.layers.length) return false;
+    this.structural(dir > 0 ? 'Move layer up' : 'Move layer down', () => {
+      [sp.layers[i], sp.layers[j]] = [sp.layers[j], sp.layers[i]];
+    });
+    return true;
+  }
+
+  renameLayer(id: number, name: string) {
+    this.structural('Rename layer', () => { const l = this.sprite.layers.find((x) => x.id === id); if (l) l.name = name; });
+  }
+
+  /** Not undoable, like most editors: it is a viewing aid. */
+  setLayerVisible(id: number, visible: boolean) {
+    const l = this.sprite.layers.find((x) => x.id === id);
+    if (!l || l.visible === visible) return;
+    l.visible = visible;
+    this.emit('doc');
+  }
+
+  /** Live opacity change while a slider moves (no history entry). */
+  previewLayerOpacity(id: number, opacity: number) {
+    const l = this.sprite.layers.find((x) => x.id === id);
+    if (l) { l.opacity = opacity; this.emit('layer'); }
+  }
+
+  /** Record an opacity change from `from` to the layer's current value. */
+  commitLayerOpacity(id: number, from: number) {
+    const l = this.sprite.layers.find((x) => x.id === id);
+    if (!l || l.opacity === from) return;
+    const to = l.opacity;
+    l.opacity = from;
+    this.structural('Layer opacity', () => { this.sprite.layers.find((x) => x.id === id)!.opacity = to; });
+  }
+
+  /** Insert a new frame after the current one, empty or as a copy. */
+  addFrame(copy: boolean) {
+    this.structural(copy ? 'Duplicate frame' : 'New frame', () => {
+      const sp = this.sprite, i = this.frameIndex, src = sp.frames[i];
+      const f: Frame = { id: sp.nextId++, duration: src.duration };
+      if (copy) {
+        for (const l of sp.layers) {
+          const c = peekCel(sp, l.id, src.id);
+          if (c) sp.cels.set(celKey(l.id, f.id), c.slice());
+        }
+      }
+      sp.frames.splice(i + 1, 0, f);
+      this.frameId = f.id;
+    });
+  }
+
+  deleteFrame(): boolean {
+    const sp = this.sprite;
+    if (sp.frames.length <= 1) return false;
+    this.structural('Delete frame', () => {
+      const i = this.frameIndex;
+      const [gone] = sp.frames.splice(i, 1);
+      for (const l of sp.layers) sp.cels.delete(celKey(l.id, gone.id));
+      this.frameId = sp.frames[Math.min(i, sp.frames.length - 1)].id;
+    });
+    return true;
+  }
+
+  moveFrame(dir: 1 | -1): boolean {
+    const sp = this.sprite, i = this.frameIndex, j = i + dir;
+    if (j < 0 || j >= sp.frames.length) return false;
+    this.structural(dir > 0 ? 'Move frame right' : 'Move frame left', () => {
+      [sp.frames[i], sp.frames[j]] = [sp.frames[j], sp.frames[i]];
+    });
+    return true;
+  }
+
+  /** Set the duration (ms) of the current frame, or of every frame. */
+  setFrameDuration(ms: number, all = false) {
+    ms = Math.max(1, Math.min(65535, Math.round(ms)));
+    this.structural(all ? 'Duration (all frames)' : 'Frame duration', () => {
+      for (const f of all ? this.sprite.frames : [this.frame]) f.duration = ms;
+    });
   }
 
   // ------------------------------------------------------------- history
