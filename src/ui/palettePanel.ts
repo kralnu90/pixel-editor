@@ -1,8 +1,9 @@
-import { RGBA, toHex, fromHex, toCss, rgbToHsv, hsvToRgb, red, green, blue, rgba } from '../core/color';
+import { RGBA, toHex, fromHex, toCss, rgbToHsv, hsvToRgb, red, green, blue, rgba, mixColors, colorRamp, MixMode } from '../core/color';
+import { colorWheel } from './colorWheel';
 import { PRESET_PALETTES, Palette, parseGpl, serializeGpl } from '../core/palettes';
 import { simpleCommand } from '../core/history';
 import { Editor } from '../editor/editor';
-import { h, openPanel, toast, promptDialog, confirmDialog, esc, onLongPress } from './dom';
+import { h, openPanel, toast, promptDialog, confirmDialog, esc, onLongPress, toggleRow } from './dom';
 import { icon } from './icons';
 import { localGet, localSet } from '../app/settings';
 import { shareFile, pickFile } from '../app/platform';
@@ -17,8 +18,9 @@ function saveCustom(list: Palette[]) {
   localSet(CUSTOM_KEY, list.map((p) => ({ name: p.name, colors: p.colors })));
 }
 
-/** HSV colour picker. Resolves the chosen colour, or null if cancelled. */
-export function pickColor(initial: RGBA, title = 'Edit colour'): Promise<RGBA | null> {
+/** Colour picker with a hue/saturation wheel. Resolves the chosen colour, or
+ *  null if cancelled. Pass the palette to show its colours as dots. */
+export function pickColor(initial: RGBA, title = 'Edit colour', palette: RGBA[] = []): Promise<RGBA | null> {
   return new Promise((resolve) => {
     let [hh, ss, vv] = rgbToHsv(red(initial), green(initial), blue(initial));
     let answered = false;
@@ -27,6 +29,10 @@ export function pickColor(initial: RGBA, title = 'Edit colour'): Promise<RGBA | 
     const mk = (max: number, step: number, cls: string) => h('input', { type: 'range', min: 0, max, step, class: `cp-range ${cls}` }) as HTMLInputElement;
     const hr = mk(359, 1, 'cp-h'), sr = mk(100, 1, 'cp-s'), vr = mk(100, 1, 'cp-v');
     const current = () => { const [r, g, b] = hsvToRgb(hh, ss, vv); return rgba(r, g, b); };
+    const wheel = colorWheel({
+      onPick: (nh, ns) => { hh = nh; ss = ns; sync(); },
+      onMarker: palette.length ? (c) => { [hh, ss, vv] = rgbToHsv(red(c), green(c), blue(c)); blip('tap'); sync(); } : undefined,
+    });
     const sync = (fromHexField = false) => {
       const c = current();
       preview.style.background = toCss(c);
@@ -35,6 +41,7 @@ export function pickColor(initial: RGBA, title = 'Edit colour'): Promise<RGBA | 
       const [r1, g1, b1] = hsvToRgb(hh, 1, 1);
       sr.style.background = `linear-gradient(90deg, ${toCss(rgba(...hsvToRgb(hh, 0, vv)))}, ${toCss(rgba(...hsvToRgb(hh, 1, vv)))})`;
       vr.style.background = `linear-gradient(90deg, #000, rgb(${r1},${g1},${b1}))`;
+      wheel.draw({ h: hh, s: ss, v: vv, showPick: true, markers: palette, selected: palette.includes(c) ? c : null });
     };
     hr.oninput = () => { hh = +hr.value; sync(); };
     sr.oninput = () => { ss = +sr.value / 100; sync(); };
@@ -46,17 +53,26 @@ export function pickColor(initial: RGBA, title = 'Edit colour'): Promise<RGBA | 
     const p = openPanel(title, (body) => {
       body.append(
         h('div', { class: 'cp-top' }, h('div', { class: 'cp-old', style: { background: toCss(initial) } }), preview, hex),
-        h('label', { class: 'cp-label' }, 'Hue', hr),
-        h('label', { class: 'cp-label' }, 'Saturation', sr),
-        h('label', { class: 'cp-label' }, 'Brightness', vr),
+        h('div', { class: 'cp-body' },
+          wheel.el,
+          h('div', { class: 'cp-sliders' },
+            h('label', { class: 'cp-label' }, 'Brightness', vr),
+            h('label', { class: 'cp-label' }, 'Hue', hr),
+            h('label', { class: 'cp-label' }, 'Saturation', sr),
+            ...(palette.length ? [h('p', { class: 'hint' }, 'Dots on the wheel are your palette colours. Tap one to start from it.')] : []))),
         h('div', { class: 'row-btns' },
           h('button', { class: 'btn', onclick: () => { answered = true; resolve(null); p.close(); } }, 'Cancel'),
           h('button', { class: 'btn btn-primary', onclick: () => { answered = true; blip('ok'); resolve(current()); p.close(); } }, 'Use colour')),
       );
       sync();
-    }, { onClose: () => { if (!answered) resolve(null); } });
+    }, { wide: true, onClose: () => { if (!answered) resolve(null); } });
   });
 }
+
+// Mix tab state survives closing and reopening the palette panel.
+const mix = { a: null as RGBA | null, b: null as RGBA | null, active: 'a' as 'a' | 'b', t: 0.5, steps: 5, mode: 'smooth' as MixMode };
+// Wheel tab: brightness the disc is shown at, and the last colour picked on it.
+const wheelTab = { v: 1, pick: null as RGBA | null };
 
 /** Replace the sprite palette as one undoable step. */
 export function setPalette(ed: Editor, colors: RGBA[], name: string) {
@@ -72,12 +88,25 @@ export function openPalettePanel(ed: Editor) {
   openPanel('Palette', (body, panel) => {
     const tabs = h('div', { class: 'tabs' });
     const content = h('div', { class: 'tab-content' });
-    let tab: 'colors' | 'palettes' = 'colors';
+    type Tab = 'colors' | 'wheel' | 'mix' | 'palettes';
+    let tab: Tab = 'colors';
+    const tabBtn = (t: Tab, label: string) => h('button', { class: `tab ${tab === t ? 'on' : ''}`, onclick: () => { tab = t; render(); } }, label);
     const renderTabs = () => {
-      tabs.replaceChildren(
-        h('button', { class: `tab ${tab === 'colors' ? 'on' : ''}`, onclick: () => { tab = 'colors'; render(); } }, 'Colours'),
-        h('button', { class: `tab ${tab === 'palettes' ? 'on' : ''}`, onclick: () => { tab = 'palettes'; render(); } }, 'Palettes'),
-      );
+      tabs.replaceChildren(tabBtn('colors', 'Colours'), tabBtn('wheel', 'Wheel'), tabBtn('mix', 'Mix'), tabBtn('palettes', 'Palettes'));
+    };
+
+    /** Add colours to the sprite palette (skipping ones already in it) as one undo step. */
+    const addToPalette = (cols: RGBA[]) => {
+      const sp = ed.sprite;
+      const fresh = cols.filter((c, i) => !sp.palette.includes(c) && cols.indexOf(c) === i);
+      if (!fresh.length) { toast('Already in the palette'); return; }
+      const room = 256 - sp.palette.length;
+      if (room <= 0) { toast('A palette can hold up to 256 colours'); return; }
+      const add = fresh.slice(0, room);
+      setPalette(ed, [...sp.palette, ...add], sp.paletteName);
+      blip('ok');
+      toast(add.length === 1 ? 'Added to the palette' : `Added ${add.length} colours`);
+      if (add.length < fresh.length) toast(`Palette full: added ${add.length} of ${fresh.length}`, 2500);
     };
 
     const renderColors = () => {
@@ -89,7 +118,7 @@ export function openPalettePanel(ed: Editor) {
           onclick: () => { ed.setColor(c); render(); },
         });
         onLongPress(sw, async () => {
-          const n = await pickColor(c);
+          const n = await pickColor(c, 'Edit colour', sp.palette);
           if (n == null) return;
           const cols = sp.palette.slice(); cols[i] = n;
           setPalette(ed, cols, sp.paletteName);
@@ -104,7 +133,7 @@ export function openPalettePanel(ed: Editor) {
         h('div', { class: 'tile-row' },
           h('button', { class: 'tile', html: `${icon('plus')}<span>Add colour</span>`, onclick: async () => {
             if (sp.palette.length >= 256) { toast('A palette can hold up to 256 colours'); return; }
-            const n = await pickColor(ed.color, 'New colour');
+            const n = await pickColor(ed.color, 'New colour', sp.palette);
             if (n == null) return;
             setPalette(ed, [...sp.palette, n], sp.paletteName);
             ed.setColor(n); render();
@@ -118,6 +147,104 @@ export function openPalettePanel(ed: Editor) {
           } }),
         ),
       );
+    };
+
+    const renderWheel = () => {
+      const sp = ed.sprite;
+      const pickBox = h('div', { class: 'cp-preview' });
+      const pickHex = h('span', { class: 'mono' });
+      const useBtn = h('button', { class: 'btn btn-small btn-primary', onclick: () => { if (wheelTab.pick != null) { ed.setColor(wheelTab.pick); blip('ok'); draw(); } } }, 'Use');
+      const addBtn = h('button', { class: 'btn btn-small', onclick: () => { if (wheelTab.pick != null) { addToPalette([wheelTab.pick]); ed.setColor(wheelTab.pick); draw(); } } }, 'Add to palette');
+      const wheel = colorWheel({
+        onPick: (hh, ss) => { const [r, g, b] = hsvToRgb(hh, ss, wheelTab.v); wheelTab.pick = rgba(r, g, b); draw(); },
+        onMarker: (c) => { ed.setColor(c); wheelTab.pick = null; blip('tap'); draw(); },
+      });
+      const vr = h('input', { type: 'range', min: 10, max: 100, step: 1, value: Math.round(wheelTab.v * 100), class: 'cp-range cp-v' }) as HTMLInputElement;
+      vr.oninput = () => {
+        wheelTab.v = +vr.value / 100;
+        if (wheelTab.pick != null) {
+          const [hh, ss] = rgbToHsv(red(wheelTab.pick), green(wheelTab.pick), blue(wheelTab.pick));
+          const [r, g, b] = hsvToRgb(hh, ss, wheelTab.v); wheelTab.pick = rgba(r, g, b);
+        }
+        draw();
+      };
+      const pickRow = h('div', { class: 'wheel-pick' }, pickBox, pickHex, useBtn, addBtn);
+      const draw = () => {
+        const p = wheelTab.pick;
+        const [hh, ss] = p != null ? rgbToHsv(red(p), green(p), blue(p)) : [0, 0];
+        wheel.draw({ h: hh, s: ss, v: wheelTab.v, showPick: p != null, markers: sp.palette, selected: ed.color });
+        pickRow.style.visibility = p != null ? 'visible' : 'hidden';
+        if (p != null) { pickBox.style.background = toCss(p); pickHex.textContent = toHex(p).toUpperCase(); }
+        vr.style.background = `linear-gradient(90deg, #000, #fff)`;
+      };
+      content.replaceChildren(
+        h('p', { class: 'hint' }, 'Your palette on a colour wheel: hue goes round, colours get stronger towards the edge. Tap a dot to use it, or drag on the wheel to find a new colour.'),
+        h('div', { class: 'cp-body' }, wheel.el,
+          h('div', { class: 'cp-sliders' },
+            h('label', { class: 'cp-label' }, 'Wheel brightness', vr),
+            pickRow)),
+      );
+      draw();
+    };
+
+    const renderMix = () => {
+      const sp = ed.sprite;
+      if (mix.a == null) mix.a = ed.color;
+      if (mix.b == null) mix.b = sp.palette.find((c) => c !== mix.a) ?? rgba(255, 255, 255);
+      const slot = (k: 'a' | 'b', label: string) => {
+        const c = mix[k]!;
+        const el = h('button', { class: `mix-slot ${mix.active === k ? 'on' : ''}`, onclick: () => { mix.active = k; blip('tap'); renderMix(); } },
+          h('i', { style: { background: toCss(c) } }), h('small', {}, label), h('small', { class: 'mono' }, toHex(c).toUpperCase()));
+        onLongPress(el, async () => {
+          const n = await pickColor(c, `Colour ${k.toUpperCase()}`, sp.palette);
+          if (n != null) { mix[k] = n; renderMix(); }
+        });
+        return el;
+      };
+      const result = () => mixColors(mix.a!, mix.b!, mix.t, mix.mode);
+      const resBox = h('div', { class: 'mix-result' });
+      const resHex = h('span', { class: 'mono' });
+      const amount = h('input', { type: 'range', min: 0, max: 100, step: 5, value: Math.round(mix.t * 100), class: 'cp-range' }) as HTMLInputElement;
+      const amountLabel = h('span', {});
+      const showResult = () => {
+        const c = result();
+        resBox.style.background = toCss(c);
+        resHex.textContent = toHex(c).toUpperCase();
+        amountLabel.textContent = `${Math.round((1 - mix.t) * 100)}% A · ${Math.round(mix.t * 100)}% B`;
+      };
+      amount.style.background = `linear-gradient(90deg, ${colorRamp(mix.a!, mix.b!, 8, mix.mode).map(toCss).join(',')})`;
+      amount.oninput = () => { mix.t = +amount.value / 100; showResult(); };
+
+      const ramp = colorRamp(mix.a!, mix.b!, mix.steps, mix.mode);
+      const stepBtn = (d: number, label: string) => h('button', { class: 'btn btn-small', onclick: () => { mix.steps = Math.max(3, Math.min(12, mix.steps + d)); renderMix(); } }, label);
+      const grid = h('div', { class: 'swatch-grid' }, ...sp.palette.map((c) => h('button', {
+        class: `swatch ${c === mix[mix.active] ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
+        onclick: () => { mix[mix.active] = c; mix.active = mix.active === 'a' ? 'b' : 'a'; renderMix(); },
+      })));
+      content.replaceChildren(
+        h('p', { class: 'hint' }, 'Pick two colours and blend them. Tap A or B, then tap a palette colour below. Long-press A or B for the colour wheel.'),
+        h('div', { class: 'mix-slots' },
+          slot('a', 'A'),
+          h('button', { class: 'btn btn-small', 'aria-label': 'Swap', onclick: () => { [mix.a, mix.b] = [mix.b, mix.a]; renderMix(); } }, '⇄'),
+          slot('b', 'B')),
+        h('label', { class: 'cp-label' }, h('span', { class: 'mix-amount' }, 'Mix ', amountLabel), amount),
+        h('div', { class: 'wheel-pick' }, resBox, resHex,
+          h('button', { class: 'btn btn-small btn-primary', onclick: () => { ed.setColor(result()); blip('ok'); toast('Colour set'); } }, 'Use'),
+          h('button', { class: 'btn btn-small', onclick: () => { const c = result(); addToPalette([c]); ed.setColor(c); } }, 'Add to palette')),
+        h('h3', {}, 'Ramp'),
+        h('p', { class: 'hint' }, 'Even steps from A to B – handy for shading. Tap a step to use it.'),
+        h('div', { class: 'mix-ramp' }, ...ramp.map((c) => h('button', {
+          class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
+          onclick: () => { ed.setColor(c); blip('tap'); renderMix(); },
+        }))),
+        h('div', { class: 'stepper' }, h('span', {}, 'Steps'), stepBtn(-1, '−'), h('b', { class: 'num' }, String(mix.steps)), stepBtn(1, '+'),
+          h('button', { class: 'btn btn-small', onclick: () => { addToPalette(ramp); renderMix(); } }, 'Add ramp to palette')),
+        toggleRow('Smooth mixing', mix.mode === 'smooth', (v) => { mix.mode = v ? 'smooth' : 'rgb'; renderMix(); },
+          'Blends the way your eye expects. Turn off for plain RGB mixing.'),
+        h('h3', {}, 'Palette'),
+        grid,
+      );
+      showResult();
     };
 
     const paletteCard = (p: Palette, actions: HTMLElement[]) => h('div', { class: 'pal-card' },
@@ -178,7 +305,10 @@ export function openPalettePanel(ed: Editor) {
 
     const render = () => {
       renderTabs();
-      if (tab === 'colors') renderColors(); else renderPalettes();
+      if (tab === 'colors') renderColors();
+      else if (tab === 'wheel') renderWheel();
+      else if (tab === 'mix') renderMix();
+      else renderPalettes();
     };
     body.append(tabs, content);
     render();

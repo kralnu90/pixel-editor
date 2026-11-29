@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-28 · v0.5.0 · All six phases done and confirmed on real devices_
+_Last updated: 2026-11-29 · v0.6.0 · All six phases done and confirmed on real devices; colour wheel + mixing added_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -41,6 +41,10 @@ _Last updated: 2026-11-28 · v0.5.0 · All six phases done and confirmed on real
   forwards the activity result). UI: `drivePanel.ts`, home sync line.
   Sync runs on launch, resume, returning home and Sync now; the open sprite
   is skipped. The Web client ID is entered in the app (or VITE_GOOGLE_WEB_CLIENT_ID).
+- Colour: `src/core/color.ts` has OKLab mixing (`mixColors`, `colorRamp`;
+  'smooth' = OKLab, 'rgb' = plain). `src/ui/colorWheel.ts` is the shared
+  hue/saturation wheel (palette dots, tap a dot, drag to pick). Used by the
+  colour picker and the Palette panel's Wheel and Mix tabs (`palettePanel.ts`).
 - `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).
