@@ -1,1 +1,1 @@
-{ "version": "0.6.0", "notes": "Colour wheel and colour mixing in the palette." }
+{ "version": "0.6.1", "notes": "Hold a palette colour to remove it, tap + to fill the gap." }
