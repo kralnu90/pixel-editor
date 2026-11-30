@@ -64,7 +64,7 @@ export function openHowTo() {
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
       row('palette', 'Swap colours', 'Hold a colour in the palette bar to remove it, leaving a + slot. Tap the + to pick a new colour for that spot. Undo brings the old one back.'),
       row('palette', 'Colour wheel', 'Palette → Wheel: your palette as dots on a colour wheel. Tap a dot to use it, or drag on the wheel for a new colour.'),
-      row('palette', 'Mix colours', 'Palette → Mix: blend two colours, or make a ramp of even steps between them for shading. Add the results to your palette.'),
+      row('palette', 'Mix colours', 'Palette → Mix: blend two colours, or make a ramp of even steps between them for shading. Type a hex code under A or B to enter an exact colour. Add the results to your palette.'),
       row('eye', 'View & input', 'The eye button at the top: pixel grid, tile mode, reference image, stylus mode and cursor mode.'),
       row('pencil', 'Stylus mode', 'The pen draws; one finger moves the canvas, two fingers zoom. Your hand can rest on the screen.'),
       row('select', 'Cursor mode', 'Drag a finger anywhere to move the crosshair. Hold Draw to paint; slide the Draw button to paint while moving.'),

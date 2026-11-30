@@ -1,5 +1,12 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.6.3',
+    date: '2026-11-30',
+    items: [
+      'Mixer: type a hex code for colour A or B (like #FF5D8F, FF5D8F or F58). The mix and ramp update as you type.',
+    ],
+  },
+  {
     version: '0.6.2',
     date: '2026-11-29',
     items: [
