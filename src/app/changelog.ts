@@ -1,5 +1,17 @@
 export const CHANGELOG: { version: string; date: string; items: string[] }[] = [
   {
+    version: '0.7.0',
+    date: '2026-11-30',
+    items: [
+      'Palette Lab on the home screen: create, edit, rename, sort, duplicate and delete your own palettes.',
+      'Type exact hex codes, use the colour wheel, and mix colours and ramps straight into a palette.',
+      'Palettes sync both ways through Google Drive: new ones, edits, renames and deletions reach your other devices.',
+      'They\'re saved as .gpl files, so Aseprite on the laptop can load and save them too.',
+      'If a palette changed on two devices, both versions are kept.',
+      'Every sprite can load them from Palette → Palettes → My palettes.',
+    ],
+  },
+  {
     version: '0.6.3',
     date: '2026-11-30',
     items: [

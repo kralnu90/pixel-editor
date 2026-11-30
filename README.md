@@ -45,7 +45,7 @@
 
 **🎨 Colour**
 - Ready-made palettes: PICO-8, DB16, DB32 and Game Boy.
-- Save your own palettes, and import or export `.gpl` files.
+- **Palette Lab** on the home screen for brewing your own palettes: hex entry, colour wheel, mixing, sorting and `.gpl` import/export. Every palette syncs to your phone, tablet and Aseprite on the laptop.
 - **Colour wheel** that shows your whole palette as dots on a wheel. Tap one to use it, or drag to find a new colour.
 - **Colour mixing** that blends any two colours, plus **ramps** of even steps for shading. Smooth mixing keeps blends bright instead of muddy.
 
@@ -60,7 +60,7 @@
 - PNG, animated GIF, and **sprite sheet + JSON** ready for your games.
 
 **☁️ Sync and share**
-- **Google Drive sync** to a *Pixel Projects* folder that works offline first. Edits made on two devices keep both copies, so nothing is ever silently overwritten.
+- **Google Drive sync** of sprites and palettes to a *Pixel Projects* folder that works offline first. Edits made on two devices keep both copies, so nothing is ever silently overwritten.
 - **Publish to GitHub**: sends only the changed files to your asset repo in a single commit. If you're offline, it queues and sends later.
 - **Send to PC** through the Android share sheet, including Bluetooth.
 

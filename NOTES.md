@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-29 · v0.6.3 · All six phases done and confirmed on real devices; colour wheel + mixing added_
+_Last updated: 2026-11-29 · v0.7.0 · All six phases done and confirmed on real devices; colour wheel + mixing added_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
@@ -49,6 +49,13 @@ _Last updated: 2026-11-29 · v0.6.3 · All six phases done and confirmed on real
   is an empty "+" slot. Helpers in `src/core/palettes.ts` (`emptySlot`,
   `addColors` fills gaps first, `closeGaps`, `filledColors`); `.gpl` export
   skips them; the wheel and Mix tab ignore them.
+- Palette Lab: `src/ui/paletteLab.ts` (home tile). Palettes live in
+  `src/app/paletteStore.ts` (localStorage, ids, updatedAt, Drive link + md5,
+  tombstones; `applySyncResult` keeps edits made mid-sync). Two-way sync with
+  `Pixel Projects/palettes/*.gpl` in `src/app/sync/palettes.ts` (tested in
+  `tests/palette-sync.test.ts` with the shared `tests/fakeDrive.ts`). The
+  wheel picker, Wheel tab and Mix tab are shared via `src/ui/paletteTools.ts`
+  (`PaletteTarget`), used by both the editor panel and the Lab.
 - `src/ui/exportPanel.ts` – Export panel. Import lives in the New sprite panel.
 - `src/ui/` – home, editor screen, panels (palette, colour picker, settings,
   more/credits), original pixel icons (`icons.ts`).

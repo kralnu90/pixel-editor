@@ -103,6 +103,32 @@ If the phone and laptop both change the same sprite before syncing, the app
 keeps both: you'll see `name (phone conflict).aseprite` next to the original.
 Nothing is overwritten.
 
+### 5. Palettes from the Palette Lab
+
+Palettes you make in the app's **Palette Lab** are saved as GIMP `.gpl` files
+in `~/KralnuDrive/Pixel Projects/palettes/`, which Aseprite opens and saves
+directly.
+
+- **Use one in Aseprite:** in the palette bar, open the palette options menu →
+  **Load Palette** → pick the `.gpl` from that folder.
+- **Send one to the phone/tablet:** palette options → **Save Palette**, save
+  it into the same folder as a `.gpl` file. It shows up in the Palette Lab and
+  in every sprite's **Palette → Palettes → My palettes** on the next sync.
+- **Edits travel both ways.** Saving over a palette in Aseprite updates it on
+  the devices, and edits in the app update the file. If both change before a
+  sync, the app keeps both (`name (tablet conflict).gpl`). Deleting a palette
+  in the app moves its file to Drive's trash (recoverable for 30 days).
+- **Optional shortcut to Aseprite's presets list:** link the folder into
+  Aseprite's own palettes folder, then restart Aseprite:
+
+  ```bash
+  mkdir -p ~/.config/aseprite/palettes
+  ln -s ~/KralnuDrive/"Pixel Projects"/palettes ~/.config/aseprite/palettes/kralnu
+  ```
+
+  If your Aseprite version doesn't list palettes from that linked folder under
+  **Presets**, just keep using Load Palette / Save Palette as above.
+
 ### Useful commands
 
 ```bash

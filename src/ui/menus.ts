@@ -62,6 +62,7 @@ export function openHowTo() {
       row('onion', 'Onion skin', 'Shows nearby frames faintly while you draw. Red = before, blue = after.'),
       row('play', 'Play', 'Plays the animation using each frame\'s duration. Tap the canvas or Stop to end.'),
       row('palette', 'Colours', 'Tap a swatch to use it. Tap the big colour square for the palette manager; long-press it for a colour picker.'),
+      row('palette', 'Palette Lab', 'Home → Palette Lab: make and edit your own palettes. They sync through Google Drive to your other devices and to Aseprite on the laptop (as .gpl files). Load one in any sprite from Palette → Palettes.'),
       row('palette', 'Swap colours', 'Hold a colour in the palette bar to remove it, leaving a + slot. Tap the + to pick a new colour for that spot. Undo brings the old one back.'),
       row('palette', 'Colour wheel', 'Palette → Wheel: your palette as dots on a colour wheel. Tap a dot to use it, or drag on the wheel for a new colour.'),
       row('palette', 'Mix colours', 'Palette → Mix: blend two colours, or make a ramp of even steps between them for shading. Type a hex code under A or B to enter an exact colour. Add the results to your palette.'),

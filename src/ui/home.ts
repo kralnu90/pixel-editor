@@ -7,6 +7,7 @@ import { createSprite, cloneSprite, MIN_SIZE, MAX_SIZE, clampSize, TileGrid } fr
 import { PRESET_PALETTES, DEFAULT_PALETTE, Palette } from '../core/palettes';
 import { toCss } from '../core/color';
 import { customPalettes } from './palettePanel';
+import { openPaletteLab } from './paletteLab';
 import { openSettingsPanel, openMorePanel } from './menus';
 import { makeThumb } from './editorScreen';
 import { VERSION, RELEASES_URL } from '../app/version';
@@ -60,6 +61,7 @@ export async function renderHome(root: HTMLElement, open: (id: string) => void, 
     primary,
     h('div', { class: 'tile-row home-tiles' },
       last ? tileBtn('plus', 'New sprite', newBtn) : null,
+      tileBtn('palette', 'Palette Lab', () => openPaletteLab()),
       tileBtn('gear', 'Settings', () => openSettingsPanel()),
       tileBtn('tiles', 'More', () => openMorePanel(() => {}))),
     projects.length ? h('h2', { class: 'section-title' }, `Your sprites (${projects.length})`) : h('p', { class: 'hint center' }, 'Your sprites will appear here.'),
