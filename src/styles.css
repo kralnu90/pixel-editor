@@ -352,3 +352,15 @@ h1, h2, h3 { margin: 0; }
 .stepper b.num { display: inline-flex; align-items: center; justify-content: center; width: 56px; }
 .swatch.empty { background: transparent; border: 2px dashed var(--line); color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
 .swatch.empty .ico { width: 16px; height: 16px; }
+
+/* Palette Lab */
+.lab-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--bg); font-size: 13px; color: var(--muted); margin: 6px 0 10px; }
+.lab-status span { flex: 1; }
+.lab-card { width: 100%; text-align: left; border: 1px solid var(--line); color: inherit; font: inherit; }
+.lab-open .ico { width: 18px; height: 18px; color: var(--muted); }
+.lab-empty { width: 87px; height: 32px; display: inline-flex; align-items: center; justify-content: center; border: 2px dashed var(--line); border-radius: 8px; color: var(--muted); flex: none; }
+.lab-empty .ico { width: 16px; height: 16px; }
+.lab-sel { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 12px 0; padding: 10px; border-radius: 12px; background: var(--bg); }
+.lab-sel .cp-preview { width: 48px; height: 48px; }
+.lab-sel .mix-hex { width: 120px; flex: none; }
+.home-tiles { grid-template-columns: repeat(auto-fit, minmax(80px, 1fr)); }

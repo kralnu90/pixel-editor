@@ -11,6 +11,7 @@ Each phase ends with an installable APK.
 | 5 | Stylus mode, cursor mode, tile mode, reference layer, snapshots | ✅ v0.4.0 |
 | 6 | GitHub publish, Bluetooth "Send to PC", polish, Kralnu standard review | ✅ v0.5.0 (confirmed with a real publish) |
 | + | Colour wheel, colour mixing and ramps | ✅ v0.6.0 |
+| + | Palette Lab with two-way palette sync (devices + Aseprite) | ✅ v0.7.0 |
 
 ## Decisions so far
 

@@ -120,6 +120,12 @@ export class DriveClient {
     return r;
   }
 
+  async rename(id: string, name: string): Promise<DriveFile> {
+    return this.json<DriveFile>(`${API}/files/${encodeURIComponent(id)}?fields=${FIELDS}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }),
+    });
+  }
+
   /** Move to Drive's trash (recoverable for 30 days), never a hard delete. */
   async trash(id: string): Promise<void> {
     await this.req(`${API}/files/${encodeURIComponent(id)}?fields=id`, {

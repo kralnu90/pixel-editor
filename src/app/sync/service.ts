@@ -6,7 +6,8 @@ import { listProjects, loadProject, saveProject, newId, ProjectMeta, listAllSnap
 import { writeAseprite, readAseprite } from '../../core/aseprite';
 import { Sprite, MAX_SIZE } from '../../core/sprite';
 import { slugify } from '../../core/exports';
-import { parseGpl, serializeGpl } from '../../core/palettes';
+import { syncPalettes, summarizePalettes } from './palettes';
+import { listPalettes, paletteTombstones, applySyncResult } from '../paletteStore';
 import { isOnline } from '../publishQueue';
 import { makeThumb } from '../../ui/thumbs';
 
@@ -113,9 +114,7 @@ async function ensureFolders(drive: DriveClient) {
   return f as Required<DriveConfig['folders']>;
 }
 
-const CUSTOM_PALETTES = 'kpl.customPalettes.v1';
-
-async function syncExtras(drive: DriveClient, folders: Required<DriveConfig['folders']>) {
+async function syncExtras(drive: DriveClient, folders: Required<DriveConfig['folders']>, deviceName: string): Promise<string> {
   // Snapshots: upload any not on Drive yet (backup).
   const projects = new Map((await listProjects()).map((p) => [p.id, p.name]));
   for (const s of await listAllSnapshots()) {
@@ -124,25 +123,11 @@ async function syncExtras(drive: DriveClient, folders: Required<DriveConfig['fol
     const f = await drive.create(name, folders.snapshots, s.ase);
     await saveSnapshot({ ...s, driveFileId: f.id });
   }
-  // Palettes: upload ones Drive doesn't have; import .gpl files we don't have.
-  const local = localGet<{ name: string; colors: number[] }[]>(CUSTOM_PALETTES, []);
-  const remote = (await drive.list(folders.palettes)).filter((f) => /\.gpl$/i.test(f.name));
-  const remoteNames = new Set(remote.map((f) => f.name.toLowerCase()));
-  for (const p of local) {
-    const fn = `${slugify(p.name)}.gpl`;
-    if (!remoteNames.has(fn)) await drive.create(fn, folders.palettes, new TextEncoder().encode(serializeGpl(p)), 'text/plain');
-  }
-  const localSlugs = new Set(local.map((p) => `${slugify(p.name)}.gpl`));
-  let added = false;
-  for (const f of remote) {
-    if (localSlugs.has(f.name.toLowerCase())) continue;
-    try {
-      const pal = parseGpl(new TextDecoder().decode(await drive.download(f.id)), f.name.replace(/\.gpl$/i, ''));
-      local.push({ name: pal.name, colors: pal.colors });
-      added = true;
-    } catch { /* not a valid palette */ }
-  }
-  if (added) localSet(CUSTOM_PALETTES, local);
+  // Palettes: full two-way sync (see sync/palettes.ts).
+  const snapshot = listPalettes(), tombs = paletteTombstones();
+  const res = await syncPalettes(drive, folders.palettes, snapshot, tombs, deviceName);
+  applySyncResult(snapshot, tombs, res.palettes);
+  return summarizePalettes(res.report);
 }
 
 let running: Promise<SyncReport | null> | null = null;
@@ -181,8 +166,9 @@ export function syncNow(): Promise<SyncReport | null> {
           return sprite;
         },
       });
-      await syncExtras(drive, folders);
-      const msg = summarize(report);
+      const palMsg = await syncExtras(drive, folders, cfg.deviceName);
+      const projMsg = summarize(report);
+      const msg = palMsg ? (projMsg === 'Everything up to date' ? `Sprites up to date; ${palMsg}` : `${projMsg}; ${palMsg}`) : projMsg;
       saveDriveConfig({ lastSync: Date.now(), lastResult: msg });
       emit({ busy: false, message: msg });
       return report;

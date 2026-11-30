@@ -77,6 +77,20 @@ On real devices (after [GOOGLE_DRIVE_SETUP.md](GOOGLE_DRIVE_SETUP.md) and
    sprite; change it on the tablet too (online). Turn the phone back online →
    sync → you get "sync test (phone conflict)" alongside the original.
 
+## Palette sync test (phone → tablet → laptop → phone)
+
+1. **Phone:** Home → **Palette Lab** → New palette → name it `Lab Test`, start
+   from DB16 → change one colour's hex to `#FF5D8F`.
+2. **Tablet:** open the Palette Lab (it syncs when it opens). `Lab Test`
+   appears with the pink colour. Add a colour with the Mix tab → Add to palette.
+3. **Laptop:** in Aseprite, Load Palette → `~/KralnuDrive/Pixel Projects/palettes/lab-test.gpl`.
+   You see the tablet's extra colour. Change a colour, then Save Palette over the
+   same file.
+4. **Phone:** open the Palette Lab again → `Lab Test` has the laptop's change.
+   Open any sprite → Palette → Palettes → My palettes → Load `Lab Test`.
+5. **Delete:** delete `Lab Test` on the phone. After the tablet syncs, it's gone
+   there too, and the file is in Drive's trash.
+
 ## Publish test
 
 Automated: `tests/github.test.ts` publishes a sprite to an in-memory fake of
