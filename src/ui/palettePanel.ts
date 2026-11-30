@@ -204,16 +204,38 @@ export function openPalettePanel(ed: Editor) {
       const sp = ed.sprite;
       if (mix.a == null) mix.a = ed.color;
       if (mix.b == null) mix.b = filledColors(sp.palette).find((c) => c !== mix.a) ?? rgba(255, 255, 255);
+      const slotSwatch: Record<'a' | 'b', HTMLElement> = {} as Record<'a' | 'b', HTMLElement>;
       const slot = (k: 'a' | 'b', label: string) => {
         const c = mix[k]!;
-        const el = h('button', { class: `mix-slot ${mix.active === k ? 'on' : ''}`, onclick: () => { mix.active = k; blip('tap'); renderMix(); } },
-          h('i', { style: { background: toCss(c) } }), h('small', {}, label), h('small', { class: 'mono' }, toHex(c).toUpperCase()));
-        onLongPress(el, async () => {
-          const n = await pickColor(c, `Colour ${k.toUpperCase()}`, sp.palette);
+        const sw = slotSwatch[k] = h('i', { style: { background: toCss(c) } });
+        const btn = h('button', { class: 'mix-slot-btn', 'aria-label': `Colour ${label}`, onclick: () => { mix.active = k; blip('tap'); renderMix(); } },
+          sw, h('small', {}, label));
+        onLongPress(btn, async () => {
+          const n = await pickColor(mix[k]!, `Colour ${k.toUpperCase()}`, sp.palette);
           if (n != null) { mix[k] = n; renderMix(); }
         });
-        return el;
+        // Type a hex code (with or without #, 3 or 6 digits). Updates live while typing.
+        const hexIn = h('input', {
+          class: 'text-input mix-hex', type: 'text', maxlength: 7, value: toHex(c).toUpperCase(),
+          autocapitalize: 'characters', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'done', 'aria-label': `Hex code for colour ${label}`,
+        }) as HTMLInputElement;
+        const parse = () => { const v = fromHex(hexIn.value); return v == null ? null : (v | 0xff000000) >>> 0; };
+        hexIn.onfocus = () => { if (mix.active !== k) { mix.active = k; wrap.classList.add('on'); slotWrap[k === 'a' ? 'b' : 'a']?.classList.remove('on'); } hexIn.select(); };
+        hexIn.oninput = () => {
+          const v = parse();
+          hexIn.classList.toggle('bad', v == null && hexIn.value.replace('#', '').length >= 3);
+          if (v != null) { mix[k] = v; refresh(); }
+        };
+        hexIn.onchange = () => {
+          if (parse() == null) { toast('Use a hex code like #FF5D8F'); blip('error'); }
+          renderMix();
+        };
+        hexIn.onkeydown = (e) => { if (e.key === 'Enter') hexIn.blur(); };
+        const wrap = h('div', { class: `mix-slot ${mix.active === k ? 'on' : ''}` }, btn, hexIn);
+        slotWrap[k] = wrap;
+        return wrap;
       };
+      const slotWrap: Partial<Record<'a' | 'b', HTMLElement>> = {};
       const result = () => mixColors(mix.a!, mix.b!, mix.t, mix.mode);
       const resBox = h('div', { class: 'mix-result' });
       const resHex = h('span', { class: 'mono' });
@@ -225,17 +247,28 @@ export function openPalettePanel(ed: Editor) {
         resHex.textContent = toHex(c).toUpperCase();
         amountLabel.textContent = `${Math.round((1 - mix.t) * 100)}% A · ${Math.round(mix.t * 100)}% B`;
       };
-      amount.style.background = `linear-gradient(90deg, ${colorRamp(mix.a!, mix.b!, 8, mix.mode).map(toCss).join(',')})`;
       amount.oninput = () => { mix.t = +amount.value / 100; showResult(); };
-
-      const ramp = colorRamp(mix.a!, mix.b!, mix.steps, mix.mode);
+      const rampRow = h('div', { class: 'mix-ramp' });
+      let ramp: RGBA[] = [];
+      /** Update everything that depends on A and B, without rebuilding the tab (keeps the keyboard open). */
+      const refresh = () => {
+        slotSwatch.a.style.background = toCss(mix.a!);
+        slotSwatch.b.style.background = toCss(mix.b!);
+        amount.style.background = `linear-gradient(90deg, ${colorRamp(mix.a!, mix.b!, 8, mix.mode).map(toCss).join(',')})`;
+        ramp = colorRamp(mix.a!, mix.b!, mix.steps, mix.mode);
+        rampRow.replaceChildren(...ramp.map((c) => h('button', {
+          class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
+          onclick: () => { ed.setColor(c); blip('tap'); renderMix(); },
+        })));
+        showResult();
+      };
       const stepBtn = (d: number, label: string) => h('button', { class: 'btn btn-small', onclick: () => { mix.steps = Math.max(3, Math.min(12, mix.steps + d)); renderMix(); } }, label);
       const grid = h('div', { class: 'swatch-grid' }, ...filledColors(sp.palette).map((c) => h('button', {
         class: `swatch ${c === mix[mix.active] ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
         onclick: () => { mix[mix.active] = c; mix.active = mix.active === 'a' ? 'b' : 'a'; renderMix(); },
       })));
       content.replaceChildren(
-        h('p', { class: 'hint' }, 'Pick two colours and blend them. Tap A or B, then tap a palette colour below. Long-press A or B for the colour wheel.'),
+        h('p', { class: 'hint' }, 'Pick two colours and blend them. Tap A or B, then tap a palette colour below, type a hex code, or long-press A or B for the colour wheel.'),
         h('div', { class: 'mix-slots' },
           slot('a', 'A'),
           h('button', { class: 'btn btn-small', 'aria-label': 'Swap', onclick: () => { [mix.a, mix.b] = [mix.b, mix.a]; renderMix(); } }, '⇄'),
@@ -246,10 +279,7 @@ export function openPalettePanel(ed: Editor) {
           h('button', { class: 'btn btn-small', onclick: () => { const c = result(); addToPalette([c]); ed.setColor(c); } }, 'Add to palette')),
         h('h3', {}, 'Ramp'),
         h('p', { class: 'hint' }, 'Even steps from A to B – handy for shading. Tap a step to use it.'),
-        h('div', { class: 'mix-ramp' }, ...ramp.map((c) => h('button', {
-          class: `swatch ${c === ed.color ? 'on' : ''}`, style: { background: toCss(c) }, title: toHex(c),
-          onclick: () => { ed.setColor(c); blip('tap'); renderMix(); },
-        }))),
+        rampRow,
         h('div', { class: 'stepper' }, h('span', {}, 'Steps'), stepBtn(-1, '−'), h('b', { class: 'num' }, String(mix.steps)), stepBtn(1, '+'),
           h('button', { class: 'btn btn-small', onclick: () => { addToPalette(ramp); renderMix(); } }, 'Add ramp to palette')),
         toggleRow('Smooth mixing', mix.mode === 'smooth', (v) => { mix.mode = v ? 'smooth' : 'rgb'; renderMix(); },
@@ -257,7 +287,7 @@ export function openPalettePanel(ed: Editor) {
         h('h3', {}, 'Palette'),
         grid,
       );
-      showResult();
+      refresh();
     };
 
     const paletteCard = (p: Palette, actions: HTMLElement[]) => h('div', { class: 'pal-card' },

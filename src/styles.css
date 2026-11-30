@@ -336,7 +336,10 @@ h1, h2, h3 { margin: 0; }
 .wheel-pick { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
 .wheel-pick .cp-preview { width: 48px; height: 48px; }
 .mix-slots { display: flex; align-items: center; gap: 10px; justify-content: center; margin: 8px 0; }
-.mix-slot { flex: 1; max-width: 160px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--bg); }
+.mix-slot { flex: 1; max-width: 170px; display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px; border-radius: var(--radius); border: 2px solid var(--line); background: var(--bg); }
+.mix-slot-btn { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 0; border: 0; background: none; color: inherit; }
+.mix-hex { min-height: 40px; width: 100%; text-align: center; font-family: ui-monospace, monospace; text-transform: uppercase; padding: 0 6px; }
+.mix-hex.bad { border-color: var(--danger); }
 .mix-slot.on { border-color: var(--gold); }
 .mix-slot i { display: block; width: 100%; height: 56px; border-radius: 10px; border: 1px solid #0006; }
 .mix-slot small { color: var(--muted); font-weight: 600; }

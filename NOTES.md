@@ -1,6 +1,6 @@
 # NOTES – handover
 
-_Last updated: 2026-11-29 · v0.6.2 · All six phases done and confirmed on real devices; colour wheel + mixing added_
+_Last updated: 2026-11-29 · v0.6.3 · All six phases done and confirmed on real devices; colour wheel + mixing added_
 
 ## Where things are
 - `src/core/` – pure logic, no DOM: colours, sprite model (layers/frames/cels
